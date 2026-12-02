@@ -196,6 +196,8 @@ const GAP_SPLIT_STEP_FACTOR = 20;
 const ABNORMAL_PATH_RATIO = 1.5;
 // Also hide a drawn geometry that is wildly longer than the recorded run.
 const MAX_PATH_DISTANCE_RATIO = 3;
+// A single jump of this size is a teleport in the data, not a run.
+const ABNORMAL_TELEPORT_METERS = 1000;
 
 const distanceInMeters = (a: Coordinate, b: Coordinate): number => {
   const radius = 6371000;
@@ -277,6 +279,13 @@ const pathForRun = (run: Activity): RunPathInfo => {
         (total, point, index) => total + distanceInMeters(points[index], point),
         0
       );
+    const maxStep = points
+      .slice(1)
+      .reduce(
+        (max, point, index) =>
+          Math.max(max, distanceInMeters(points[index], point)),
+        0
+      );
     const segments = splitPathAtGaps(points);
     const drawnLength = segments.reduce(
       (total, segment) =>
@@ -295,7 +304,8 @@ const pathForRun = (run: Activity): RunPathInfo => {
       abnormal:
         run.distance > 0 &&
         (rawLength > run.distance * ABNORMAL_PATH_RATIO ||
-          drawnLength > run.distance * MAX_PATH_DISTANCE_RATIO),
+          drawnLength > run.distance * MAX_PATH_DISTANCE_RATIO ||
+          maxStep > ABNORMAL_TELEPORT_METERS),
     };
   } catch (err) {
     return { segments: [], abnormal: false };

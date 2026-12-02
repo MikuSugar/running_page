@@ -8,6 +8,8 @@ GAP_SPLIT_STEP_FACTOR = 20.0
 ABNORMAL_PATH_RATIO = 1.5
 # Also hide a drawn geometry that is wildly longer than the recorded run.
 MAX_DRAWN_PATH_RATIO = 3.0
+# A single jump of this size is a teleport in the data, not a run.
+ABNORMAL_TELEPORT_METERS = 1000.0
 
 
 def _segment_ranges(points, steps):
@@ -57,9 +59,11 @@ def add_path_info(activity):
     drawn_length = sum(
         sum(steps[start:end]) for start, end in segments if end > start
     )
+    max_step = max(steps)
     activity["segments"] = segments
     activity["abnormal"] = (
         raw_length > distance * ABNORMAL_PATH_RATIO
         or drawn_length > distance * MAX_DRAWN_PATH_RATIO
+        or max_step > ABNORMAL_TELEPORT_METERS
     )
     return activity

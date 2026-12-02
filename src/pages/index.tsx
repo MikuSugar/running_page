@@ -94,7 +94,10 @@ const Index = () => {
     if (!lastRun) {
       return;
     }
-    setGeoData(geoJsonForRuns(selectedRuns));
+    // A specific selection may show a track that the heatmap filters out.
+    setGeoData(
+      geoJsonForRuns(selectedRuns, { includeAbnormal: runIds.length > 0 })
+    );
     setTitle(titleForShow(lastRun));
     clearInterval(intervalId);
     scrollToMap();
@@ -208,7 +211,7 @@ const Index = () => {
         )}
       </div>
       {/* Enable Audiences in Vercel Analytics: https://vercel.com/docs/concepts/analytics/audiences/quickstart */}
-      {import.meta.env.VERCEL && <Analytics /> }
+      {import.meta.env.VERCEL && <Analytics />}
     </Layout>
   );
 };

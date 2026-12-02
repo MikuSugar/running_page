@@ -101,17 +101,27 @@ const RunMap = ({
     }
   }
 
+  const singleRunGeometry =
+    geoData.features.length === 1 ? geoData.features[0].geometry : null;
   const isSingleRun =
-    geoData.features.length === 1 &&
-    geoData.features[0].geometry.coordinates.length;
+    !!singleRunGeometry && singleRunGeometry.coordinates.length > 0;
   let startLon = 0;
   let startLat = 0;
   let endLon = 0;
   let endLat = 0;
-  if (isSingleRun) {
-    const points = geoData.features[0].geometry.coordinates as Coordinate[];
-    [startLon, startLat] = points[0];
-    [endLon, endLat] = points[points.length - 1];
+  if (singleRunGeometry) {
+    const segments: Coordinate[][] =
+      singleRunGeometry.type === 'MultiLineString'
+        ? (singleRunGeometry.coordinates as Coordinate[][])
+        : singleRunGeometry.type === 'LineString'
+        ? [singleRunGeometry.coordinates as Coordinate[]]
+        : [];
+    if (segments.length && segments[0].length) {
+      const firstSegment = segments[0];
+      const lastSegment = segments[segments.length - 1];
+      [startLon, startLat] = firstSegment[0];
+      [endLon, endLat] = lastSegment[lastSegment.length - 1];
+    }
   }
   let dash = USE_DASH_LINE && !isSingleRun && !isBigMap ? [2, 2] : [2, 0];
   const onMove = React.useCallback(({ viewState }: { viewState: IViewState }) => {

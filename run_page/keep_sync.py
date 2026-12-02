@@ -13,6 +13,7 @@ import polyline
 import requests
 from config import GPX_FOLDER, JSON_FILE, SQL_FILE, run_map, start_point
 from Crypto.Cipher import AES
+from haversine import haversine
 from generator import Generator
 from utils import adjust_time
 import xml.etree.ElementTree as ET
@@ -36,6 +37,13 @@ TIMESTAMP_THRESHOLD_IN_DECISECOND = 3_600_000  # Threshold for target timestamp 
 
 # If your points need trans from gcj02 to wgs84 coordinate which use by Mapbox
 TRANS_GCJ02_TO_WGS84 = True
+
+# A running pace faster than 36 km/h means the point is a GPS glitch, not a run.
+MAX_RUN_SPEED_MPS = 10.0
+
+# Keep's unixTimestamp unit is inconsistent: seconds, deciseconds or milliseconds.
+# raw timestamp units per second, used to infer the unit of a record.
+GPS_TIMESTAMP_SCALES = (1, 10, 1000)
 
 
 def login(session, mobile, password):
@@ -95,6 +103,78 @@ def decode_runmap_data(text, is_geo=False):
     return run_points_data
 
 
+def infer_timestamp_scale(points, expected_duration):
+    """Return raw timestamp units per second, or None if they are unusable.
+
+    Keep's unixTimestamp unit differs between records (seconds, deciseconds or
+    milliseconds). Compare the timestamp span with the recorded duration and
+    pick the unit that matches; when none fits, the timestamps cannot be
+    trusted for speed checks.
+    """
+    if len(points) < 2 or expected_duration <= 0:
+        return None
+    raw = [point.get("timestamp") or 0 for point in points]
+    # missing timestamps become 0 in parse_raw_data_to_nametuple, so only accept
+    # a monotonic timeline (a relative timeline may legitimately start at 0)
+    if any(previous > current for previous, current in zip(raw, raw[1:])):
+        return None
+    span = raw[-1] - raw[0]
+    if span <= 0:
+        return None
+
+    best = None
+    for scale in GPS_TIMESTAMP_SCALES:
+        span_seconds = span / scale
+        error = abs(span_seconds - expected_duration)
+        if best is None or error < best[0]:
+            best = (error, scale, span_seconds)
+
+    _, scale, span_seconds = best
+    if not 0.5 * expected_duration <= span_seconds <= 1.5 * expected_duration:
+        return None
+    return scale
+
+
+def gps_outlier_indices(points, expected_duration, max_speed=MAX_RUN_SPEED_MPS):
+    """Return indices of points that imply a speed above max_speed.
+
+    Each point is compared with the last accepted point, so a burst of bad
+    points (GPS re-acquisition, location jumps) is dropped as a whole. A real
+    recording gap stays: its time delta is large enough for the implied speed
+    to remain plausible.
+    """
+    if len(points) < 3:
+        return []
+    scale = infer_timestamp_scale(points, expected_duration)
+    if scale is None:
+        return []
+
+    kept = [0]
+    for index in range(1, len(points)):
+        anchor = points[kept[-1]]
+        point = points[index]
+        delta_seconds = (point["timestamp"] - anchor["timestamp"]) / scale
+        if delta_seconds <= 0:
+            continue
+        distance_m = (
+            haversine(
+                (anchor["latitude"], anchor["longitude"]),
+                (point["latitude"], point["longitude"]),
+            )
+            * 1000
+        )
+        if distance_m / delta_seconds > max_speed:
+            continue
+        kept.append(index)
+
+    kept_set = set(kept)
+    # If the anchor itself is a bad first fix, everything can get rejected.
+    # Skip the filter rather than deleting most of an otherwise usable track.
+    if len(kept) < max(2, int(0.5 * len(points))):
+        return []
+    return [index for index in range(len(points)) if index not in kept_set]
+
+
 def parse_raw_data_to_nametuple(
     run_data,
     old_gpx_ids,
@@ -140,6 +220,23 @@ def parse_raw_data_to_nametuple(
             p_hr = find_nearest_hr(decoded_hr_data, int(p["timestamp"]), start_time)
             if p_hr:
                 p["hr"] = p_hr
+
+        expected_duration = (run_data["endTime"] - start_time) / 1000
+        dropped = gps_outlier_indices(run_points_data_gpx, expected_duration)
+        if dropped:
+            print(f"filtered {len(dropped)} GPS outlier points for keep id {keep_id}")
+            dropped_set = set(dropped)
+            run_points_data = [
+                point
+                for index, point in enumerate(run_points_data)
+                if index not in dropped_set
+            ]
+            run_points_data_gpx = [
+                point
+                for index, point in enumerate(run_points_data_gpx)
+                if index not in dropped_set
+            ]
+
         if with_download_gpx:
             if str(keep_id) not in old_gpx_ids and run_data["dataType"].startswith(
                 "outdoor"
@@ -185,7 +282,12 @@ def parse_raw_data_to_nametuple(
 
 
 def get_all_keep_tracks(
-    email, password, old_tracks_ids, keep_sports_data_api, with_download_gpx=False
+    email,
+    password,
+    old_tracks_ids,
+    keep_sports_data_api,
+    with_download_gpx=False,
+    full_sync=False,
 ):
     if with_download_gpx and not os.path.exists(GPX_FOLDER):
         os.mkdir(GPX_FOLDER)
@@ -194,10 +296,14 @@ def get_all_keep_tracks(
     tracks = []
     for api in keep_sports_data_api:
         runs = get_to_download_runs_ids(s, headers, api)
-        runs = [run for run in runs if run.split("_")[1] not in old_tracks_ids]
+        if not full_sync:
+            runs = [run for run in runs if run.split("_")[1] not in old_tracks_ids]
         print(f"{len(runs)} new keep {api} data to generate")
         old_gpx_ids = os.listdir(GPX_FOLDER)
         old_gpx_ids = [i.split(".")[0] for i in old_gpx_ids if not i.startswith(".")]
+        if full_sync:
+            # rewrite every GPX file with the cleaned points as well
+            old_gpx_ids = []
         for run in runs:
             print(f"parsing keep id {run}")
             try:
@@ -327,11 +433,18 @@ def download_keep_gpx(gpx_data, keep_id):
         pass
 
 
-def run_keep_sync(email, password, keep_sports_data_api, with_download_gpx=False):
+def run_keep_sync(
+    email, password, keep_sports_data_api, with_download_gpx=False, full_sync=False
+):
     generator = Generator(SQL_FILE)
     old_tracks_ids = generator.get_old_tracks_ids()
     new_tracks = get_all_keep_tracks(
-        email, password, old_tracks_ids, keep_sports_data_api, with_download_gpx
+        email,
+        password,
+        old_tracks_ids,
+        keep_sports_data_api,
+        with_download_gpx,
+        full_sync,
     )
     generator.sync_from_app(new_tracks)
 
@@ -357,11 +470,21 @@ if __name__ == "__main__":
         action="store_true",
         help="get all keep data to gpx and download",
     )
+    parser.add_argument(
+        "--full",
+        dest="full_sync",
+        action="store_true",
+        help="re-sync all keep records, not only new ones (repairs historical data)",
+    )
     options = parser.parse_args()
     for _tpye in options.sync_types:
         assert (
             _tpye in KEEP_SPORT_TYPES
         ), f"{_tpye} are not supported type, please make sure that the type entered in the {KEEP_SPORT_TYPES}"
     run_keep_sync(
-        options.phone_number, options.password, options.sync_types, options.with_gpx
+        options.phone_number,
+        options.password,
+        options.sync_types,
+        options.with_gpx,
+        options.full_sync,
     )

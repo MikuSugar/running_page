@@ -4,11 +4,22 @@ import { WebMercatorViewport } from 'viewport-mercator-project';
 import { chinaGeojson, RPGeometry } from '@/static/run_countries';
 import worldGeoJson from '@surbowl/world-geo-json-zh/world.zh.json';
 import { chinaCities } from '@/static/city';
-import { MAIN_COLOR, MUNICIPALITY_CITIES_ARR, NEED_FIX_MAP, RUN_TITLES } from './const';
-import { FeatureCollection, LineString } from 'geojson';
-import excludedRunIdsConfig from '../../excluded_run_ids.json';
+import {
+  MAIN_COLOR,
+  MUNICIPALITY_CITIES_ARR,
+  NEED_FIX_MAP,
+  RUN_TITLES,
+} from './const';
+import { FeatureCollection, LineString, MultiLineString } from 'geojson';
 
 export type Coordinate = [number, number];
+
+export type RunPath = Coordinate[][];
+
+export interface RunPathInfo {
+  segments: RunPath;
+  rawLength: number;
+}
 
 export type RunIds = Array<number> | [];
 
@@ -37,8 +48,9 @@ const titleForShow = (run: Activity): string => {
   if (run.name) {
     name = run.name;
   }
-  return `${name} ${date} ${distance} KM ${!run.summary_polyline ? '(No map data for this run)' : ''
-    }`;
+  return `${name} ${date} ${distance} KM ${
+    !run.summary_polyline ? '(No map data for this run)' : ''
+  }`;
 };
 
 const formatPace = (d: number): string => {
@@ -169,10 +181,61 @@ const intComma = (x = '') => {
   return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 };
 
-const pathForRun = (run: Activity): Coordinate[] => {
+// A jump larger than this means missing GPS data, not a straight running line.
+const GAP_SPLIT_MIN_METERS = 100;
+const GAP_SPLIT_STEP_FACTOR = 20;
+// Hide tracks whose total geometry is clearly not a real run from the heatmap.
+const ABNORMAL_PATH_RATIO = 1.5;
+// Also hide a drawn geometry that is wildly longer than the recorded run.
+const MAX_PATH_DISTANCE_RATIO = 3;
+
+const distanceInMeters = (a: Coordinate, b: Coordinate): number => {
+  const radius = 6371000;
+  const toRadians = (degree: number) => (degree * Math.PI) / 180;
+  const dLat = toRadians(b[1] - a[1]);
+  const dLng = toRadians(b[0] - a[0]);
+  const lat1 = toRadians(a[1]);
+  const lat2 = toRadians(b[1]);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * radius * Math.asin(Math.sqrt(h));
+};
+
+const splitPathAtGaps = (points: Coordinate[]): RunPath => {
+  if (points.length < 2) {
+    return [];
+  }
+  const steps = points
+    .slice(1)
+    .map((point, index) => distanceInMeters(points[index], point));
+  const sortedSteps = [...steps].sort((a, b) => a - b);
+  const medianStep = sortedSteps[Math.floor(sortedSteps.length / 2)];
+  const gapThreshold = Math.max(
+    GAP_SPLIT_MIN_METERS,
+    GAP_SPLIT_STEP_FACTOR * medianStep
+  );
+
+  const segments: RunPath = [];
+  let current: Coordinate[] = [points[0]];
+  steps.forEach((step, index) => {
+    const point = points[index + 1];
+    if (step > gapThreshold) {
+      segments.push(current);
+      current = [point];
+    } else {
+      current.push(point);
+    }
+  });
+  segments.push(current);
+  // a LineString needs at least two positions; isolated points draw nothing
+  return segments.filter((segment) => segment.length > 1);
+};
+
+const pathForRun = (run: Activity): RunPathInfo => {
   try {
     if (!run.summary_polyline) {
-      return [];
+      return { segments: [], rawLength: 0 };
     }
     const c = mapboxPolyline.decode(run.summary_polyline);
     // reverse lat long for mapbox
@@ -181,47 +244,80 @@ const pathForRun = (run: Activity): Coordinate[] => {
         ? [arr[1], arr[0]]
         : gcoord.transform([arr[1], arr[0]], gcoord.GCJ02, gcoord.WGS84);
     });
+    const points = c as Coordinate[];
+    const rawLength = points
+      .slice(1)
+      .reduce(
+        (total, point, index) => total + distanceInMeters(points[index], point),
+        0
+      );
     // try to use location city coordinate instead , if runpath is incomplete
     if (c.length === 2 && String(c[0]) === String(c[1])) {
       const { coordinate } = locationForRun(run);
       if (coordinate?.[0] && coordinate?.[1]) {
-        return [coordinate, coordinate];
+        return { segments: [[coordinate, coordinate]], rawLength: 0 };
       }
     }
-    return c;
+    return { segments: splitPathAtGaps(points), rawLength };
   } catch (err) {
-    return [];
+    return { segments: [], rawLength: 0 };
   }
 };
 
-const geoJsonForRuns = (runs: Activity[]): FeatureCollection<LineString> => {
-  // 过滤掉异常轨迹的跑步记录
-  const excludedIds = new Set(excludedRunIdsConfig.excludedRunIds);
-  const filteredRuns = runs.filter(run => !excludedIds.has(run.run_id));
+export interface GeoJsonForRunsOptions {
+  includeAbnormal?: boolean;
+}
 
-  return {
-    type: 'FeatureCollection',
-    features: filteredRuns.map((run) => {
-      const points = pathForRun(run);
+const geoJsonForRuns = (
+  runs: Activity[],
+  options: GeoJsonForRunsOptions = {}
+): FeatureCollection<LineString | MultiLineString> => ({
+  type: 'FeatureCollection',
+  features: runs.flatMap((run) => {
+    const { segments, rawLength } = pathForRun(run);
+    const drawnLength = segments.reduce(
+      (total, segment) =>
+        total +
+        segment
+          .slice(1)
+          .reduce(
+            (sum, point, index) =>
+              sum + distanceInMeters(segment[index], point),
+            0
+          ),
+      0
+    );
 
-      return {
-        type: 'Feature',
+    // Keep the run in the table and statistics, but keep clearly broken
+    // tracks out of the heatmap. Selecting a run shows it anyway.
+    if (!options.includeAbnormal && run.distance > 0) {
+      if (
+        rawLength > run.distance * ABNORMAL_PATH_RATIO ||
+        drawnLength > run.distance * MAX_PATH_DISTANCE_RATIO
+      ) {
+        return [];
+      }
+    }
+
+    return [
+      {
+        type: 'Feature' as const,
         properties: {
           color: MAIN_COLOR,
         },
         geometry: {
-          type: 'LineString',
-          coordinates: points,
+          type: 'MultiLineString' as const,
+          coordinates: segments,
         },
-      };
-    }),
-  };
-};
+      },
+    ];
+  }),
+});
 
 const geoJsonForMap = (): FeatureCollection<RPGeometry> => ({
   type: 'FeatureCollection',
   features: worldGeoJson.features.concat(chinaGeojson.features),
-})
+});
 
 const titleForRun = (run: Activity): string => {
   const runDistance = run.distance / 1000;
@@ -254,14 +350,21 @@ export interface IViewState {
 }
 
 const getBoundsForGeoData = (
-  geoData: FeatureCollection<LineString>
+  geoData: FeatureCollection<LineString | MultiLineString>
 ): IViewState => {
   const { features } = geoData;
   let points: Coordinate[] = [];
   // find first have data
   for (const f of features) {
-    if (f.geometry.coordinates.length) {
-      points = f.geometry.coordinates as Coordinate[];
+    const coordinates = f.geometry.coordinates;
+    points =
+      f.geometry.type === 'MultiLineString'
+        ? (coordinates as Coordinate[][]).reduce(
+            (all, segment) => all.concat(segment),
+            [] as Coordinate[]
+          )
+        : (coordinates as Coordinate[]);
+    if (points.length) {
       break;
     }
   }

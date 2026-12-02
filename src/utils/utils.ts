@@ -46,6 +46,9 @@ export interface Activity {
   abnormal?: boolean;
 }
 
+// Keep maps indoor runs to Strava's VirtualRun type, so VirtualRun means treadmill.
+const isTreadmillRun = (run: Activity): boolean => run.type === 'VirtualRun';
+
 const titleForShow = (run: Activity): string => {
   const date = run.start_date_local.slice(0, 11);
   const distance = (run.distance / 1000.0).toFixed(2);
@@ -57,7 +60,9 @@ const titleForShow = (run: Activity): string => {
     name = run.name;
   }
   return `${name} ${date} ${distance} KM ${
-    !run.summary_polyline ? '(No map data for this run)' : ''
+    !run.summary_polyline || isTreadmillRun(run)
+      ? '(No map data for this run)'
+      : ''
   }`;
 };
 
@@ -244,7 +249,8 @@ const splitPathAtGaps = (points: Coordinate[]): RunPath => {
 
 const pathForRun = (run: Activity): RunPathInfo => {
   try {
-    if (!run.summary_polyline) {
+    // Treadmill runs have no real GPS track; never draw their placeholder point.
+    if (isTreadmillRun(run) || !run.summary_polyline) {
       return { segments: [], abnormal: false };
     }
     const c = mapboxPolyline.decode(run.summary_polyline);
@@ -331,6 +337,10 @@ const geoJsonForRuns = (
 ): FeatureCollection<LineString | MultiLineString> => ({
   type: 'FeatureCollection',
   features: runs.flatMap((run) => {
+    // Treadmill runs have no route to show on the map.
+    if (isTreadmillRun(run)) {
+      return [];
+    }
     const polyline = run.summary_polyline || '';
     let cached = featureCache.get(run.run_id);
     if (
@@ -352,6 +362,10 @@ const geoJsonForRuns = (
       cached = { polyline, distance: run.distance, abnormal, feature };
       featureCache.set(run.run_id, cached);
     }
+    // Runs without drawable coordinates never reach the map.
+    if (!cached.feature.geometry.coordinates.length) {
+      return [];
+    }
     // Keep the run in the table and statistics, but keep clearly broken
     // tracks out of the heatmap. Selecting a run shows it anyway.
     if (!options.includeAbnormal && cached.abnormal) {
@@ -365,9 +379,6 @@ const geoJsonForMap = (): FeatureCollection<RPGeometry> => ({
   type: 'FeatureCollection',
   features: worldGeoJson.features.concat(chinaGeojson.features),
 });
-
-// Keep maps indoor runs to Strava's VirtualRun type, so VirtualRun means treadmill.
-const isTreadmillRun = (run: Activity): boolean => run.type === 'VirtualRun';
 
 const titleForRun = (run: Activity): string => {
   const runDistance = run.distance / 1000;

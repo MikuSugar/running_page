@@ -111,10 +111,20 @@ const Index = ({
     if (!lastRun) {
       return;
     }
+    const selectedGeoData = geoJsonForRuns(selectedRuns, {
+      includeAbnormal: runIds.length > 0,
+    });
+    // Selected runs may have no drawable track (e.g. treadmill): fall back to
+    // the heatmap instead of showing a placeholder point.
+    if (runIds.length > 0 && selectedGeoData.features.length === 0) {
+      setGeoData(geoJsonForRuns(runs));
+      setTitle(titleForShow(lastRun));
+      clearInterval(intervalId);
+      scrollToMap();
+      return;
+    }
     // A specific selection may show a track that the heatmap filters out.
-    setGeoData(
-      geoJsonForRuns(selectedRuns, { includeAbnormal: runIds.length > 0 })
-    );
+    setGeoData(selectedGeoData);
     setTitle(titleForShow(lastRun));
     clearInterval(intervalId);
     scrollToMap();

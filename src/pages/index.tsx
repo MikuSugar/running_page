@@ -113,17 +113,22 @@ const Index = () => {
     const runsNum = runs.length;
     // maybe change 20 ?
     const sliceNume = runsNum >= 20 ? runsNum / 20 : 1;
+    // Build the heatmap once; each tick only slices the feature array.
+    const allGeoData = geoJsonForRuns(runs);
     let i = sliceNume;
     const id = setInterval(() => {
       if (i >= runsNum) {
         clearInterval(id);
       }
 
-      const tempRuns = runs.slice(0, i);
-      setGeoData(geoJsonForRuns(tempRuns));
+      setGeoData({
+        type: 'FeatureCollection',
+        features: allGeoData.features.slice(0, Math.ceil(i)),
+      });
       i += sliceNume;
     }, 100);
     setIntervalId(id);
+    return () => clearInterval(id);
   }, [runs]);
 
   useEffect(() => {

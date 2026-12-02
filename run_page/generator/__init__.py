@@ -8,6 +8,7 @@ from gpxtrackposter import track_loader
 from sqlalchemy import func
 
 from polyline_processor import filter_out
+from route_processor import add_path_info
 
 from .db import Activity, init_db, update_or_create_activity
 
@@ -149,7 +150,7 @@ class Generator:
             last_date = date
             if not IGNORE_BEFORE_SAVING:
                 activity.summary_polyline = filter_out(activity.summary_polyline)
-            activity_list.append(activity.to_dict())
+            activity_list.append(add_path_info(activity.to_dict()))
 
         return activity_list
 

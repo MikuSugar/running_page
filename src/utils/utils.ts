@@ -10,7 +10,12 @@ import {
   NEED_FIX_MAP,
   RUN_TITLES,
 } from './const';
-import { FeatureCollection, LineString, MultiLineString } from 'geojson';
+import {
+  Feature,
+  FeatureCollection,
+  LineString,
+  MultiLineString,
+} from 'geojson';
 
 export type Coordinate = [number, number];
 
@@ -18,7 +23,7 @@ export type RunPath = Coordinate[][];
 
 export interface RunPathInfo {
   segments: RunPath;
-  rawLength: number;
+  abnormal: boolean;
 }
 
 export type RunIds = Array<number> | [];
@@ -36,6 +41,9 @@ export interface Activity {
   average_heartrate?: number | null;
   average_speed: number;
   streak: number;
+  // precomputed by run_page/route_processor.py when activities.json is written
+  segments?: number[][];
+  abnormal?: boolean;
 }
 
 const titleForShow = (run: Activity): string => {
@@ -235,7 +243,7 @@ const splitPathAtGaps = (points: Coordinate[]): RunPath => {
 const pathForRun = (run: Activity): RunPathInfo => {
   try {
     if (!run.summary_polyline) {
-      return { segments: [], rawLength: 0 };
+      return { segments: [], abnormal: false };
     }
     const c = mapboxPolyline.decode(run.summary_polyline);
     // reverse lat long for mapbox
@@ -245,36 +253,31 @@ const pathForRun = (run: Activity): RunPathInfo => {
         : gcoord.transform([arr[1], arr[0]], gcoord.GCJ02, gcoord.WGS84);
     });
     const points = c as Coordinate[];
+    // try to use location city coordinate instead , if runpath is incomplete
+    if (c.length === 2 && String(c[0]) === String(c[1])) {
+      const { coordinate } = locationForRun(run);
+      if (coordinate?.[0] && coordinate?.[1]) {
+        return { segments: [[coordinate, coordinate]], abnormal: false };
+      }
+    }
+    // segments/abnormal are precomputed when activities.json is generated
+    if (run.segments && typeof run.abnormal === 'boolean') {
+      return {
+        segments: run.segments
+          .map(([start, end]) => points.slice(start, end + 1))
+          .filter((segment) => segment.length > 1),
+        abnormal: run.abnormal,
+      };
+    }
+
+    // fallback for older activities.json without precomputed fields
     const rawLength = points
       .slice(1)
       .reduce(
         (total, point, index) => total + distanceInMeters(points[index], point),
         0
       );
-    // try to use location city coordinate instead , if runpath is incomplete
-    if (c.length === 2 && String(c[0]) === String(c[1])) {
-      const { coordinate } = locationForRun(run);
-      if (coordinate?.[0] && coordinate?.[1]) {
-        return { segments: [[coordinate, coordinate]], rawLength: 0 };
-      }
-    }
-    return { segments: splitPathAtGaps(points), rawLength };
-  } catch (err) {
-    return { segments: [], rawLength: 0 };
-  }
-};
-
-export interface GeoJsonForRunsOptions {
-  includeAbnormal?: boolean;
-}
-
-const geoJsonForRuns = (
-  runs: Activity[],
-  options: GeoJsonForRunsOptions = {}
-): FeatureCollection<LineString | MultiLineString> => ({
-  type: 'FeatureCollection',
-  features: runs.flatMap((run) => {
-    const { segments, rawLength } = pathForRun(run);
+    const segments = splitPathAtGaps(points);
     const drawnLength = segments.reduce(
       (total, segment) =>
         total +
@@ -287,30 +290,64 @@ const geoJsonForRuns = (
           ),
       0
     );
+    return {
+      segments,
+      abnormal:
+        run.distance > 0 &&
+        (rawLength > run.distance * ABNORMAL_PATH_RATIO ||
+          drawnLength > run.distance * MAX_PATH_DISTANCE_RATIO),
+    };
+  } catch (err) {
+    return { segments: [], abnormal: false };
+  }
+};
 
-    // Keep the run in the table and statistics, but keep clearly broken
-    // tracks out of the heatmap. Selecting a run shows it anyway.
-    if (!options.includeAbnormal && run.distance > 0) {
-      if (
-        rawLength > run.distance * ABNORMAL_PATH_RATIO ||
-        drawnLength > run.distance * MAX_PATH_DISTANCE_RATIO
-      ) {
-        return [];
-      }
-    }
+export interface GeoJsonForRunsOptions {
+  includeAbnormal?: boolean;
+}
 
-    return [
-      {
-        type: 'Feature' as const,
+interface CachedRunFeature {
+  polyline: string;
+  distance: number;
+  abnormal: boolean;
+  feature: Feature<MultiLineString>;
+}
+
+const featureCache = new Map<number, CachedRunFeature>();
+
+const geoJsonForRuns = (
+  runs: Activity[],
+  options: GeoJsonForRunsOptions = {}
+): FeatureCollection<LineString | MultiLineString> => ({
+  type: 'FeatureCollection',
+  features: runs.flatMap((run) => {
+    const polyline = run.summary_polyline || '';
+    let cached = featureCache.get(run.run_id);
+    if (
+      !cached ||
+      cached.polyline !== polyline ||
+      cached.distance !== run.distance
+    ) {
+      const { segments, abnormal } = pathForRun(run);
+      const feature: Feature<MultiLineString> = {
+        type: 'Feature',
         properties: {
           color: MAIN_COLOR,
         },
         geometry: {
-          type: 'MultiLineString' as const,
+          type: 'MultiLineString',
           coordinates: segments,
         },
-      },
-    ];
+      };
+      cached = { polyline, distance: run.distance, abnormal, feature };
+      featureCache.set(run.run_id, cached);
+    }
+    // Keep the run in the table and statistics, but keep clearly broken
+    // tracks out of the heatmap. Selecting a run shows it anyway.
+    if (!options.includeAbnormal && cached.abnormal) {
+      return [];
+    }
+    return [cached.feature];
   }),
 });
 

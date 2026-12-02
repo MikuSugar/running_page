@@ -319,6 +319,9 @@ const geoJsonForMap = (): FeatureCollection<RPGeometry> => ({
   features: worldGeoJson.features.concat(chinaGeojson.features),
 });
 
+// Keep maps indoor runs to Strava's VirtualRun type, so VirtualRun means treadmill.
+const isTreadmillRun = (run: Activity): boolean => run.type === 'VirtualRun';
+
 const titleForRun = (run: Activity): string => {
   const runDistance = run.distance / 1000;
   const runHour = +run.start_date_local.slice(11, 13);
@@ -439,6 +442,7 @@ export {
   geoJsonForRuns,
   geoJsonForMap,
   titleForRun,
+  isTreadmillRun,
   filterYearRuns,
   filterCityRuns,
   filterTitleRuns,

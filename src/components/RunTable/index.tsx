@@ -71,6 +71,7 @@ const RunTable = ({
         <thead>
           <tr>
             <th />
+            <th>Mode</th>
             {Array.from(sortFuncMap.keys()).map((k) => (
               <th key={k} onClick={handleClick}>
                 {k}

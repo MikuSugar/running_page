@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import Layout from '@/components/Layout';
 import LocationStat from '@/components/LocationStat';
-import RunMap from '@/components/RunMap';
+import RunMap, { type MapTheme } from '@/components/RunMap';
 import RunTable from '@/components/RunTable';
 import SVGStat from '@/components/SVGStat';
 import YearsStat from '@/components/YearsStat';
 import useActivities from '@/hooks/useActivities';
 import useSiteMetadata from '@/hooks/useSiteMetadata';
 import { IS_CHINESE } from '@/utils/const';
+import styles from './index.module.css';
 import {
   Activity,
   IViewState,
@@ -24,7 +25,23 @@ import {
   RunIds,
 } from '@/utils/utils';
 
-const Index = () => {
+const daybreakMap: MapTheme = {
+  style: 'mapbox://styles/mapbox/light-v10',
+  land: '#dfede8',
+  water: '#9ac8c9',
+  park: '#c9dfc8',
+  route: '#b51e73',
+  routeOpacity: 0.86,
+  routeOutline: '#fff1f8',
+};
+
+const Index = ({
+  mapTheme = daybreakMap,
+  useDaybreakTheme = true,
+}: {
+  mapTheme?: MapTheme | null;
+  useDaybreakTheme?: boolean;
+}) => {
   const { siteTitle } = useSiteMetadata();
   const { activities, thisYear } = useActivities();
   const [year, setYear] = useState(thisYear);
@@ -179,7 +196,7 @@ const Index = () => {
   }, [year]);
 
   return (
-    <Layout>
+    <Layout bodyClassName={useDaybreakTheme ? styles.daybreak : undefined}>
       <div className="w-full lg:w-1/3">
         <h1 className="my-12 text-5xl font-extrabold italic">
           <a href="/">{siteTitle}</a>
@@ -202,6 +219,7 @@ const Index = () => {
           setViewState={setViewState}
           changeYear={changeYear}
           thisYear={year}
+          theme={mapTheme ?? undefined}
         />
         {year === 'Total' ? (
           <SVGStat />

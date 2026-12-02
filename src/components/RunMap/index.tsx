@@ -25,6 +25,16 @@ import { RPGeometry } from '@/static/run_countries';
 import './mapbox.css';
 import LightsControl from "@/components/RunMap/LightsControl";
 
+export interface MapTheme {
+  style: string;
+  land: string;
+  water: string;
+  park: string;
+  route: string;
+  routeOpacity?: number;
+  routeOutline?: string;
+}
+
 interface IRunMapProps {
   title: string;
   viewState: IViewState;
@@ -32,6 +42,7 @@ interface IRunMapProps {
   changeYear: (_year: string) => void;
   geoData: FeatureCollection<RPGeometry>;
   thisYear: string;
+  theme?: MapTheme;
 }
 
 const RunMap = ({
@@ -41,11 +52,12 @@ const RunMap = ({
   changeYear,
   geoData,
   thisYear,
+  theme,
 }: IRunMapProps) => {
   const { countries, provinces } = useActivities();
   const mapRef = useRef<MapRef>();
   const [lights, setLights] = useState(PRIVACY_MODE ? false : LIGHTS_ON);
-  const keepWhenLightsOff = ['runs2']
+  const keepWhenLightsOff = ['runs2', 'runs2-outline']
   function switchLayerVisibility(map: MapInstance, lights: boolean) {
     const styleJson = map.getStyle();
     styleJson.layers.forEach((it: { id: string; }) => {
@@ -67,6 +79,19 @@ const RunMap = ({
         // all style resources have been downloaded
         // and the first visually complete rendering of the base style has occurred.
         map.on('style.load', () => {
+          if (theme) {
+            for (const layer of map.getStyle().layers) {
+              if (layer.type === 'background') {
+                map.setPaintProperty(layer.id, 'background-color', theme.land);
+              }
+              if (layer.type === 'fill' && layer['source-layer'] === 'water') {
+                map.setPaintProperty(layer.id, 'fill-color', theme.water);
+              }
+              if (layer.type === 'fill' && layer.id === 'national-park') {
+                map.setPaintProperty(layer.id, 'fill-color', theme.park);
+              }
+            }
+          }
           if (!ROAD_LABEL_DISPLAY) {
             MAP_LAYER_LIST.forEach((layerId) => {
               map.removeLayer(layerId);
@@ -81,7 +106,7 @@ const RunMap = ({
         switchLayerVisibility(map, lights);
       }
     },
-    [mapRef, lights]
+    [mapRef, lights, theme]
   );
   const filterProvinces = provinces.slice();
   const filterCountries = countries.slice();
@@ -124,6 +149,11 @@ const RunMap = ({
     }
   }
   let dash = USE_DASH_LINE && !isSingleRun && !isBigMap ? [2, 2] : [2, 0];
+  const routeWidth = isBigMap && lights
+    ? 1
+    : theme?.routeOutline
+      ? (isSingleRun ? 3.5 : 2.25)
+      : 2;
   const onMove = React.useCallback(({ viewState }: { viewState: IViewState }) => {
     setViewState(viewState);
   }, []);
@@ -155,7 +185,7 @@ const RunMap = ({
       {...viewState}
       onMove={onMove}
       style={style}
-      mapStyle="mapbox://styles/mapbox/dark-v10"
+      mapStyle={theme?.style ?? 'mapbox://styles/mapbox/dark-v10'}
       ref={mapRefCallback}
       mapboxAccessToken={MAPBOX_TOKEN}
     >
@@ -179,15 +209,30 @@ const RunMap = ({
           }}
           filter={filterCountries}
         />
+        {theme?.routeOutline && (
+          <Layer
+            id="runs2-outline"
+            type="line"
+            paint={{
+              'line-color': theme.routeOutline,
+              'line-width': routeWidth + 2.5,
+              'line-opacity': isSingleRun ? 1 : 0,
+            }}
+            layout={{
+              'line-join': 'round',
+              'line-cap': 'round',
+            }}
+          />
+        )}
         <Layer
           id="runs2"
           type="line"
           paint={{
-            'line-color':  ['get', 'color'],
-            'line-width': isBigMap && lights ? 1 : 2,
+            'line-color': theme?.route ?? ['get', 'color'],
+            'line-width': routeWidth,
             'line-dasharray': dash,
-            'line-opacity': isSingleRun || isBigMap || !lights ? 1 : LINE_OPACITY,
-            'line-blur': 1,
+            'line-opacity': isSingleRun || isBigMap || !lights ? 1 : (theme?.routeOpacity ?? LINE_OPACITY),
+            'line-blur': theme?.routeOutline ? 0.3 : 1,
           }}
           layout={{
             'line-join': 'round',

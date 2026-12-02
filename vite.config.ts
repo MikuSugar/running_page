@@ -1,3 +1,5 @@
+import { copyFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import process from 'node:process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -6,6 +8,16 @@ import svgr from 'vite-plugin-svgr';
 
 // The following are known larger packages or packages that can be loaded asynchronously.
 const individuallyPackages = ['activities', 'github.svg', 'grid.svg'];
+
+// GitHub Pages has no SPA fallback: serve index.html as 404.html so client-side
+// routes (e.g. /about) still work after a refresh or direct visit.
+const spaFallback = {
+  name: 'spa-fallback',
+  closeBundle() {
+    const outDir = resolve(process.cwd(), 'dist');
+    copyFileSync(resolve(outDir, 'index.html'), resolve(outDir, '404.html'));
+  },
+};
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -34,10 +46,11 @@ export default defineConfig({
         },
       },
     }),
+    spaFallback,
   ],
   base: process.env.PATH_PREFIX || '/',
   define: {
-    "import.meta.env.VERCEL": JSON.stringify(process.env.VERCEL),
+    'import.meta.env.VERCEL': JSON.stringify(process.env.VERCEL),
   },
   build: {
     manifest: true,

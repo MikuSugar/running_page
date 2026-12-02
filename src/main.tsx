@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { RouterProvider, createBrowserRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import Index from './pages';
+import About from './pages/about';
 import NotFound from './pages/404';
 import ReactGA from 'react-ga4';
 import {
@@ -21,6 +22,10 @@ const routes = createBrowserRouter(
     {
       path: '/',
       element: withOptionalGAPageTracking(<Index />),
+    },
+    {
+      path: '/about',
+      element: withOptionalGAPageTracking(<About />),
     },
     {
       path: '*',

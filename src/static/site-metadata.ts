@@ -8,6 +8,7 @@ interface ISiteMetadataResult {
   navLinks: {
     name: string;
     url: string;
+    internal?: boolean;
   }[];
 }
 
@@ -23,7 +24,8 @@ const data: ISiteMetadataResult = {
     },
     {
       name: 'About',
-      url: 'https://github.com/yihong0618/running_page/blob/master/README-CN.md',
+      url: '/about',
+      internal: true,
     },
   ],
 };

@@ -1,23 +1,25 @@
-"""Queue alerts for newly synced records and retry unsent alerts on the next sync."""
+"""Send Bark notifications for new activities and AI review failures."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 
 import requests
 
 from config import JSON_FILE
-from route_review import has_route, load_reviews, read_json, route_verdict, write_json
 
 OUTBOX = Path(__file__).with_name("bark_pending.json")
 BARK_URL = "https://api.day.app/push"
 
 
 def pending_ids():
-    return read_json(OUTBOX) if OUTBOX.exists() else []
+    return json.loads(OUTBOX.read_text(encoding="utf-8")) if OUTBOX.exists() else []
 
 
 def save_pending(ids):
+    from route_review import write_json
+
     if ids:
         write_json(OUTBOX, ids, indent=2)
     else:
@@ -25,11 +27,15 @@ def save_pending(ids):
 
 
 def snapshot(path):
+    from route_review import read_json, write_json
+
     activities = read_json(JSON_FILE)
     write_json(path, [str(activity["run_id"]) for activity in activities])
 
 
 def queue(path):
+    from route_review import read_json
+
     before = set(read_json(path))
     current = read_json(JSON_FILE)
     pending = pending_ids()
@@ -42,6 +48,8 @@ def queue(path):
 
 
 def route_status(activity, reviews):
+    from route_review import has_route, route_verdict
+
     if activity["type"] == "VirtualRun":
         return "不适用（跑步机）"
     if not has_route(activity):
@@ -67,7 +75,21 @@ def notification(activity, reviews, device_key):
             "group": "Running Page", "device_key": device_key}
 
 
+def post_bark(payload):
+    try:
+        response = requests.post(
+            BARK_URL, json=payload, timeout=(5, 15), allow_redirects=False,
+        )
+        if response.status_code != 200 or response.json().get("code") != 200:
+            return f"HTTP {response.status_code}"
+    except (requests.RequestException, ValueError, AttributeError) as error:
+        return type(error).__name__
+    return None
+
+
 def send():
+    from route_review import load_reviews, read_json
+
     pending = pending_ids()
     if not pending:
         print("No Bark notifications to send.")
@@ -87,16 +109,9 @@ def send():
             remaining.remove(run_id)
             save_pending(remaining)
             continue
-        try:
-            response = requests.post(
-                BARK_URL, json=notification(activities[run_id], reviews, key),
-                timeout=(5, 15), allow_redirects=False,
-            )
-            if response.status_code != 200 or response.json().get("code") != 200:
-                print(f"::warning::Bark delivery for {run_id} remains queued (HTTP {response.status_code}).")
-                continue
-        except (requests.RequestException, ValueError, AttributeError) as error:
-            print(f"::warning::Bark delivery for {run_id} remains queued ({type(error).__name__}).")
+        error = post_bark(notification(activities[run_id], reviews, key))
+        if error:
+            print(f"::warning::Bark delivery for {run_id} remains queued ({error}).")
             continue
         remaining.remove(run_id)
         save_pending(remaining)
@@ -104,17 +119,51 @@ def send():
     print(f"Bark notifications: {delivered} sent, {len(remaining)} pending.")
 
 
+def ai_alert(path):
+    if os.getenv("ROUTE_REVIEW_OUTCOME") == "failure":
+        body = "AI 轨迹复核步骤意外退出，请查看 CI 日志。"
+    else:
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+            issues = report["issues"].items()
+            pending = report["pending"]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            body = "AI 轨迹复核未生成有效报告，请查看 CI 日志。"
+        else:
+            if not issues:
+                print("No AI route review issues to report to Bark.")
+                return
+            lines = [f"还有 {pending} 条轨迹待复核，将在下次同步重试。"]
+            lines.extend(f"{issue} ×{count}" if count > 1 else issue for issue, count in issues)
+            body = "\n".join(lines)
+
+    key = os.getenv("BARK_DEVICE_KEY")
+    if not key:
+        print("::warning::Cannot send the AI review alert because BARK_DEVICE_KEY is missing.")
+        return
+    payload = {"title": "AI 轨迹复核告警", "body": body,
+               "group": "Running Page CI", "device_key": key}
+    run_url = os.getenv("ACTIONS_RUN_URL")
+    if run_url:
+        payload["url"] = run_url
+    error = post_bark(payload)
+    if error:
+        print(f"::warning::Could not send the AI route review alert to Bark ({error}).")
+    else:
+        print("Sent AI route review alert to Bark.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     stages = parser.add_subparsers(dest="stage", required=True)
-    for name in ("snapshot", "queue"):
+    for name in ("snapshot", "queue", "ai-alert"):
         stages.add_parser(name).add_argument("path", type=Path)
     stages.add_parser("send")
     args = parser.parse_args()
     if args.stage == "send":
         send()
     else:
-        {"snapshot": snapshot, "queue": queue}[args.stage](args.path)
+        {"snapshot": snapshot, "queue": queue, "ai-alert": ai_alert}[args.stage](args.path)
 
 
 if __name__ == "__main__":

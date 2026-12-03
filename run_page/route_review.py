@@ -1,11 +1,13 @@
 """Persist AI verdicts for the exact geometry rendered on the running map."""
 
+import argparse
 import base64
 import hashlib
 import json
 import math
 import os
 import uuid
+from collections import Counter
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -106,8 +108,20 @@ def route_pixels(activity):
 
 class ReviewError(Exception):
     def __init__(self, service, status=None):
+        self.service = service
         self.status = status
         super().__init__(f"{service} HTTP {status}" if status is not None else service)
+
+    def alert_reason(self):
+        if self.status is None:
+            return self.service
+        reason = {
+            401: "认证失败",
+            402: "额度不足或账单受限",
+            403: "权限拒绝",
+            429: "额度或调用频率受限",
+        }.get(self.status, "请求失败")
+        return f"{self.service} {reason}（HTTP {self.status}）"
 
 
 def render_route(activity, mapbox_token):
@@ -124,7 +138,7 @@ def render_route(activity, mapbox_token):
         raise ReviewError("Mapbox", response.status_code)
     with Image.open(BytesIO(response.content)) as base:
         if base.size != (SIZE, SIZE):
-            raise ReviewError("Unexpected Mapbox image dimensions")
+            raise ReviewError("Mapbox 静态图尺寸异常")
         overlay = Image.new("RGBA", base.size)
         draw = ImageDraw.Draw(overlay)
         for segment in segments:
@@ -159,13 +173,16 @@ def judge_image(image, api_key):
     )
     if response.status_code != 200:
         raise ReviewError("OpenCode Go", response.status_code)
-    result = response.json()
-    choice = result["choices"][0]
-    answer = json.loads(choice["message"]["content"])
+    try:
+        result = response.json()
+        choice = result["choices"][0]
+        answer = json.loads(choice["message"]["content"])
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise ReviewError("AI 返回的判定格式异常") from None
     if (result.get("model") != MODEL or choice.get("finish_reason") != "stop"
             or not isinstance(answer, dict) or set(answer) != {"abnormal"}
             or type(answer["abnormal"]) is not bool):
-        raise ReviewError("Unexpected AI verdict")
+        raise ReviewError("AI 返回的判定格式异常")
     return answer["abnormal"]
 
 
@@ -177,24 +194,33 @@ def review_pending():
                and has_route(activity) and route_verdict(activity, reviews) is None]
     if not pending:
         print("No outdoor tracks awaiting AI review.")
-        return
+        return {"pending": 0, "issues": {}}
     api_key = os.getenv("OC_GO_AI_GITHUB_KEY")
     mapbox_token = os.getenv("MAPBOX_STATIC_TOKEN")
     if not api_key or not mapbox_token:
         print("::warning::AI route review skipped because a required Actions secret is missing.")
-        return
+        missing = [name for name, value in (("OC_GO_AI_GITHUB_KEY", api_key),
+                                            ("MAPBOX_STATIC_TOKEN", mapbox_token)) if not value]
+        return {"pending": len(pending), "issues": {f"缺少 Actions Secret {name}": 1 for name in missing}}
 
     reviewed = flagged = 0
+    issues = Counter()
     for activity in reversed(pending):
         try:
             verdict = judge_image(render_route(activity, mapbox_token), api_key)
         except ReviewError as error:
             print(f"::warning::AI review pending for run {activity['run_id']}: {error}")
+            issues[error.alert_reason()] += 1
             if error.status in {401, 402, 403, 429}:
                 break
             continue
-        except (OSError, ValueError, KeyError, IndexError, TypeError, requests.RequestException) as error:
+        except requests.RequestException as error:
             print(f"::warning::AI review pending for run {activity['run_id']}: {type(error).__name__}")
+            issues["复核请求超时" if isinstance(error, requests.Timeout) else "复核网络请求失败"] += 1
+            continue
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
+            print(f"::warning::AI review pending for run {activity['run_id']}: {type(error).__name__}")
+            issues["轨迹、地图或 AI 返回的数据格式异常"] += 1
             continue
         save_verdict(activity, reviews, verdict)
         apply_route_review(activity, reviews)
@@ -204,8 +230,15 @@ def review_pending():
         write_json(REVIEWS_FILE, reviews, indent=2, sort_keys=True)
         if flagged:
             write_json(JSON_FILE, activities)
-    print(f"AI route review: {reviewed} completed, {flagged} abnormal, {len(pending)-reviewed} pending.")
+    remaining = len(pending) - reviewed
+    print(f"AI route review: {reviewed} completed, {flagged} abnormal, {remaining} pending.")
+    return {"pending": remaining, "issues": issues}
 
 
 if __name__ == "__main__":
-    review_pending()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    report = review_pending()
+    if args.report:
+        write_json(args.report, report)

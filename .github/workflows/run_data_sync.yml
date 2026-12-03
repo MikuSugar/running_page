@@ -232,11 +232,21 @@ jobs:
         # python run_page/oppo_sync.py ${{ secrets.OPPO_ID }} ${{ secrets.OPPO_CLIENT_SECRET }} ${{ secrets.OPPO_CLIENT_REFRESH_TOKEN }} --with-gpx
 
       - name: Review outdoor GPS routes
+        id: route_review
         if: env.RUN_TYPE != 'pass'
+        continue-on-error: true
         env:
           OC_GO_AI_GITHUB_KEY: ${{ secrets.OC_GO_AI_GITHUB_KEY }}
           MAPBOX_STATIC_TOKEN: ${{ secrets.MAPBOX_STATIC_TOKEN }}
-        run: python run_page/route_review.py
+        run: python run_page/route_review.py --report "$RUNNER_TEMP/running-route-review.json"
+
+      - name: Send Bark alert for AI route review issues
+        if: ${{ !cancelled() && (steps.route_review.outcome == 'success' || steps.route_review.outcome == 'failure') }}
+        env:
+          BARK_DEVICE_KEY: ${{ secrets.BARK_DEVICE_KEY }}
+          ROUTE_REVIEW_OUTCOME: ${{ steps.route_review.outcome }}
+          ACTIONS_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python run_page/bark_notify.py ai-alert "$RUNNER_TEMP/running-route-review.json"
 
       - name: Queue Bark alerts for new activities
         if: env.RUN_TYPE != 'pass'

@@ -14,7 +14,6 @@ const distanceFormat = new Intl.NumberFormat(locale, {
 const axisFormat = new Intl.NumberFormat(locale);
 const formatMonth = (time: number) => new Date(time).toISOString().slice(0, 7);
 const formatDay = (time: number) => new Date(time).toISOString().slice(0, 10);
-const title = IS_CHINESE ? '累计跑步距离' : 'Cumulative running distance';
 
 const timeTicks = (series: Series, width: number) => {
   const monthsPerTick = Math.ceil(
@@ -38,7 +37,13 @@ const timeTicks = (series: Series, width: number) => {
   });
 };
 
-const DistanceChart = ({ series }: { series: Series }) => {
+const DistanceChart = ({
+  series,
+  title,
+}: {
+  series: Series;
+  title: string;
+}) => {
   const id = useId();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
@@ -201,11 +206,17 @@ const DistanceChart = ({ series }: { series: Series }) => {
 
 const CumulativeDistance = ({
   runs,
+  year,
 }: {
   runs: Parameters<typeof distanceSeries>[0];
+  year?: string;
 }) => {
-  const series = useMemo(() => distanceSeries(runs), [runs]);
-  return series ? <DistanceChart series={series} /> : null;
+  const series = useMemo(() => distanceSeries(runs, year), [runs, year]);
+  const title = IS_CHINESE
+    ? `${year ? `${year} 年` : ''}累计跑步距离`
+    : `Cumulative running distance${year ? ` in ${year}` : ''}`;
+
+  return series ? <DistanceChart series={series} title={title} /> : null;
 };
 
 export default CumulativeDistance;

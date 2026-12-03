@@ -45,7 +45,8 @@ const Index = ({
 }) => {
   const { siteTitle } = useSiteMetadata();
   const { activities, thisYear } = useActivities();
-  const [year, setYear] = useState(thisYear);
+  const [selectedYear, setSelectedYear] = useState<string | null>(thisYear);
+  const year = selectedYear ?? thisYear;
   const [runIndex, setRunIndex] = useState(-1);
   const [runs, setActivity] = useState(
     filterAndSortRuns(activities, year, filterYearRuns, sortDateFunc)
@@ -62,22 +63,17 @@ const Index = ({
 
   const changeByItem = (
     item: string,
-    name: string,
+    name: 'Year' | 'City' | 'Title',
     func: (_run: Activity, _value: string) => boolean
   ) => {
     scrollToMap();
-    if (name != 'Year') {
-      setYear(thisYear);
-    }
+    setSelectedYear(name === 'Year' ? item : null);
     setActivity(filterAndSortRuns(activities, item, func, sortDateFunc));
     setRunIndex(-1);
     setTitle(`${item} ${name} Running Heatmap`);
   };
 
   const changeYear = (y: string) => {
-    // default year
-    setYear(y);
-
     if ((viewState.zoom ?? 0) > 3 && bounds) {
       setViewState({
         ...bounds,
@@ -232,11 +228,15 @@ const Index = ({
           thisYear={year}
           theme={mapTheme ?? undefined}
         />
+        {selectedYear && (
+          <CumulativeDistance
+            key={selectedYear}
+            runs={activities}
+            year={selectedYear === 'Total' ? undefined : selectedYear}
+          />
+        )}
         {year === 'Total' ? (
-          <>
-            <CumulativeDistance runs={activities} />
-            <SVGStat />
-          </>
+          <SVGStat />
         ) : (
           <RunTable
             runs={runs}

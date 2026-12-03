@@ -6,11 +6,18 @@ const monthStart = (time: number, offset = 0) => {
   return date.getTime();
 };
 
-export const distanceSeries = (runs: RunDistance[]) => {
+export const distanceSeries = (runs: RunDistance[], year?: string) => {
+  const yearStart = year ? Date.parse(`${year}-01-01`) : -Infinity;
+  const yearEnd = year ? monthStart(yearStart, 12) : Infinity;
   const metersByDay = new Map<number, number>();
   for (const { start_date_local, distance } of runs) {
     const day = Date.parse(start_date_local?.slice(0, 10));
-    if (Number.isFinite(day) && Number.isFinite(distance) && distance >= 0) {
+    if (
+      day >= yearStart &&
+      day < yearEnd &&
+      Number.isFinite(distance) &&
+      distance >= 0
+    ) {
       metersByDay.set(day, (metersByDay.get(day) ?? 0) + distance);
     }
   }
@@ -25,8 +32,8 @@ export const distanceSeries = (runs: RunDistance[]) => {
   if (!days.length) return null;
 
   const latest = days[days.length - 1];
-  const start = monthStart(days[0].time);
-  const end = monthStart(latest.time, 1);
+  const start = year ? yearStart : monthStart(days[0].time);
+  const end = year ? yearEnd : monthStart(latest.time, 1);
   const months: number[] = [];
   for (let month = start; month < end; month = monthStart(month, 1)) {
     months.push(month);

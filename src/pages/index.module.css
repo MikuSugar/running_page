@@ -4,6 +4,13 @@
   --heading: #0a5a4c;
   --muted: #47665d;
   --selected: #0a6a55;
+  --running-chart-surface: #f5faf8;
+  --running-chart-border: #c7dfd6;
+  --running-chart-grid: #c0d9d0;
+  --running-chart-line: #12765e;
+  --running-chart-fill: #52b99d8f;
+  --running-chart-fill-end: #52b99d00;
+  --running-chart-accent: #b51e73;
 
   color-scheme: light;
   color: var(--ink);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Analytics } from '@vercel/analytics/react';
+import CumulativeDistance from '@/components/CumulativeDistance';
 import Layout from '@/components/Layout';
 import LocationStat from '@/components/LocationStat';
 import RunMap, { type MapTheme } from '@/components/RunMap';
@@ -232,7 +233,10 @@ const Index = ({
           theme={mapTheme ?? undefined}
         />
         {year === 'Total' ? (
-          <SVGStat />
+          <>
+            <CumulativeDistance runs={activities} />
+            <SVGStat />
+          </>
         ) : (
           <RunTable
             runs={runs}

@@ -1,0 +1,170 @@
+.card {
+  --distance-line: var(--running-chart-line, #c8d551);
+  --distance-fill: var(--running-chart-fill, #c8d5516b);
+  --distance-fill-end: var(--running-chart-fill-end, #c8d55100);
+  --distance-accent: var(--running-chart-accent, #efad77);
+  --distance-surface: var(--running-chart-surface, #222);
+  --distance-border: var(--running-chart-border, #42442e);
+  --distance-grid: var(--running-chart-grid, #51513a);
+  --distance-muted: var(--muted, #c5c5a6);
+
+  margin-top: 1rem;
+  padding: clamp(0.875rem, 2.2vw, 1.5rem);
+  min-width: 0;
+  border: 1px solid var(--distance-border);
+  border-radius: 0.875rem;
+  background: var(--distance-surface);
+}
+
+.header {
+  margin-bottom: 1.5rem;
+}
+
+.title {
+  color: var(--heading, currentColor);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.1875rem;
+}
+
+.total {
+  color: var(--heading, currentColor);
+  font-size: clamp(1.875rem, 4vw, 2.375rem);
+  font-style: italic;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+
+.total span {
+  margin-left: 0.0625rem;
+  font-size: 0.4375em;
+  letter-spacing: 0;
+}
+
+.latest,
+.yAxis,
+.xAxis {
+  color: var(--distance-muted);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--distance-line);
+  outline-offset: 2px;
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: 2.625rem minmax(0, 1fr);
+  grid-template-rows: clamp(10rem, 21vw, 13.5rem) auto;
+}
+
+.yAxis,
+.plot,
+.xAxis {
+  position: relative;
+}
+
+.yAxis span {
+  position: absolute;
+  right: 0.6875rem;
+  transform: translateY(-50%);
+}
+
+.plot {
+  cursor: crosshair;
+}
+
+.grid,
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.grid i {
+  height: 0;
+  border-top: 1px dashed var(--distance-grid);
+}
+
+.grid i:last-child {
+  border-top-style: solid;
+}
+
+.xAxis {
+  grid-column: 2;
+  height: 1.375rem;
+}
+
+.xAxis span {
+  position: absolute;
+  top: 0.4375rem;
+  transform: translateX(-50%);
+}
+
+.xAxis span:first-child {
+  transform: none;
+}
+
+.guide,
+.dot,
+.tooltip {
+  position: absolute;
+  pointer-events: none;
+}
+
+.guide {
+  inset-block: 0;
+  border-left: 1px dashed var(--distance-accent);
+}
+
+.dot {
+  width: 0.5625rem;
+  height: 0.5625rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--distance-surface);
+  border-radius: 50%;
+  background-color: var(--distance-accent);
+}
+
+.tooltip {
+  top: 0.5rem;
+  display: grid;
+  min-width: 5.625rem;
+  padding: 0.3125rem 0.5rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--distance-border);
+  border-radius: 0.375rem;
+  background-color: var(--distance-surface);
+  box-shadow: 0 2px 8px #0001;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tooltip span {
+  color: var(--distance-muted);
+}
+
+.tooltip strong {
+  font-size: 0.8125rem;
+}

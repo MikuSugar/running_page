@@ -15,6 +15,7 @@ on:
     branches:
       - master
     paths:
+      - .github/workflows/run_data_sync.yml
       - run_page/nike_sync.py
       - run_page/nike_to_strava_sync.py
       - run_page/strava_sync.py
@@ -28,7 +29,15 @@ on:
       - run_page/garmin_to_strava_sync.py
       - run_page/keep_to_strava_sync.py
       - run_page/oppo_sync.py
+      - run_page/generator/**
+      - run_page/route_processor.py
+      - run_page/route_review.py
+      - run_page/bark_notify.py
       - requirements.txt
+
+concurrency:
+  group: run-data-sync-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   # please change to your own config.
@@ -54,6 +63,8 @@ jobs:
   sync:
     name: Sync
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
       SAVE_DATA_IN_GITHUB_CACHE: ${{ steps.set_output.outputs.SAVE_DATA_IN_GITHUB_CACHE }}
       DATA_CACHE_PREFIX: ${{ steps.set_output.outputs.DATA_CACHE_PREFIX }}
@@ -62,6 +73,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
 
       - name: Set up Python
         id: setup_python
@@ -87,12 +100,18 @@ jobs:
             FIT_OUT
             Workouts
             run_page/data.db
+            run_page/route_reviews.json
+            run_page/bark_pending.json
             src/static/activities.json
             imported.json
           key: ${{ env.DATA_CACHE_PREFIX }}-${{ github.sha }}-${{ github.run_id }}
           restore-keys: |
             ${{ env.DATA_CACHE_PREFIX }}-${{ github.sha }}-
             ${{ env.DATA_CACHE_PREFIX }}-
+
+      - name: Record existing activity IDs
+        if: env.RUN_TYPE != 'pass'
+        run: python run_page/bark_notify.py snapshot "$RUNNER_TEMP/running-activity-ids.json"
 
       - name: Run sync Nike script
         if: env.RUN_TYPE == 'nike'
@@ -212,6 +231,17 @@ jobs:
         # If you want to sync fit activity in gpx format, please consider the following script:
         # python run_page/oppo_sync.py ${{ secrets.OPPO_ID }} ${{ secrets.OPPO_CLIENT_SECRET }} ${{ secrets.OPPO_CLIENT_REFRESH_TOKEN }} --with-gpx
 
+      - name: Review outdoor GPS routes
+        if: env.RUN_TYPE != 'pass'
+        env:
+          OC_GO_AI_GITHUB_KEY: ${{ secrets.OC_GO_AI_GITHUB_KEY }}
+          MAPBOX_STATIC_TOKEN: ${{ secrets.MAPBOX_STATIC_TOKEN }}
+        run: python run_page/route_review.py
+
+      - name: Queue Bark alerts for new activities
+        if: env.RUN_TYPE != 'pass'
+        run: python run_page/bark_notify.py queue "$RUNNER_TEMP/running-activity-ids.json"
+
       - name: Make svg GitHub profile
         if: env.RUN_TYPE != 'pass'
         run: |
@@ -226,8 +256,25 @@ jobs:
           git config --local user.email "${{ env.GITHUB_EMAIL }}"
           git config --local user.name "${{ env.GITHUB_NAME }}"
           git add .
-          git commit -m 'update new runs' || echo "nothing to commit"
-          git push || echo "nothing to push"
+          if ! git diff --cached --quiet; then
+            git commit -m 'update new runs'
+            git push
+          fi
+
+      - name: Send pending Bark notifications
+        if: env.RUN_TYPE != 'pass'
+        env:
+          BARK_DEVICE_KEY: ${{ secrets.BARK_DEVICE_KEY }}
+        run: python run_page/bark_notify.py send
+
+      - name: Save Bark delivery state
+        if: env.RUN_TYPE != 'pass' && env.SAVE_DATA_IN_GITHUB_CACHE != 'true'
+        run: |
+          if ! git diff --quiet -- run_page/bark_pending.json; then
+            git add -A -- run_page/bark_pending.json
+            git commit -m 'acknowledge Bark notifications'
+            git push
+          fi
 
       - name: Set Output
         id: set_output

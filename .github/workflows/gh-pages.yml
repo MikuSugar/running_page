@@ -63,6 +63,8 @@ jobs:
             FIT_OUT
             Workouts
             run_page/data.db
+            run_page/route_reviews.json
+            run_page/bark_pending.json
             src/static/activities.json
             imported.json
           key: ${{ inputs.data_cache_prefix }}-${{ github.sha }}-${{ github.run_id }}

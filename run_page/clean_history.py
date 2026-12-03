@@ -20,6 +20,7 @@ import polyline
 from haversine import haversine
 
 from route_processor import add_path_info
+from route_review import apply_route_review, load_reviews
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DB = os.path.join(ROOT, "run_page", "data.db")
@@ -132,6 +133,7 @@ def main():
         runs = json.load(file)
 
     elapsed_by_id = load_elapsed(args.db)
+    route_reviews = load_reviews()
     changed = []
 
     for run in runs:
@@ -166,6 +168,7 @@ def main():
         # Recompute segments/abnormal for every run so the heatmap flags use
         # the same rules as the sync pipeline.
         add_path_info(run)
+        apply_route_review(run, route_reviews)
 
     print(
         "changed %d runs, removed %d points"

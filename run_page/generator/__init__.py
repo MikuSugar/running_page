@@ -9,6 +9,7 @@ from sqlalchemy import func
 
 from polyline_processor import filter_out
 from route_processor import add_path_info
+from route_review import apply_route_review, load_reviews
 
 from .db import Activity, init_db, update_or_create_activity
 
@@ -127,6 +128,7 @@ class Generator:
             .order_by(Activity.start_date_local)
         )
         activity_list = []
+        route_reviews = load_reviews()
 
         streak = 0
         last_date = None
@@ -150,7 +152,9 @@ class Generator:
             last_date = date
             if not IGNORE_BEFORE_SAVING:
                 activity.summary_polyline = filter_out(activity.summary_polyline)
-            activity_list.append(add_path_info(activity.to_dict()))
+            activity_list.append(
+                apply_route_review(add_path_info(activity.to_dict()), route_reviews)
+            )
 
         return activity_list
 

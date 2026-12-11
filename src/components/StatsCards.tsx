@@ -29,7 +29,7 @@ function PeriodStats({
   unit: string;
   iconPath: string;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const yearly = period.length === 4;
   const bucketCount = yearly
     ? 12
@@ -42,20 +42,26 @@ function PeriodStats({
   const bucketIndex = (date: string) =>
     Number(date.slice(dateOffset, dateOffset + 2)) - 1;
   const currentBucket = today.startsWith(period) ? bucketIndex(today) : -1;
-  const counts = Array<number>(bucketCount).fill(0);
+  const values = Array<number>(bucketCount).fill(0);
+  let seconds = 0;
   for (const activity of activities) {
+    const duration = parseMovingTime(activity.moving_time);
+    seconds += duration;
     const index = bucketIndex(activity.start_date_local);
-    if (index >= 0 && index < bucketCount) counts[index]++;
+    if (index >= 0 && index < bucketCount) {
+      values[index] += yearly ? 1 : duration;
+    }
   }
-  const peak = Math.max(...counts);
+  const durationFormat = new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit: 'minute',
+    maximumFractionDigits: 1,
+  });
+  const peak = Math.max(...values);
   const tickStep = yearly ? 3 : 7;
   const lastTickGap = yearly ? 2 : 4;
   const distance = activities.reduce(
     (total, activity) => total + activity.distance,
-    0
-  );
-  const seconds = activities.reduce(
-    (total, activity) => total + parseMovingTime(activity.moving_time),
     0
   );
 
@@ -98,14 +104,21 @@ function PeriodStats({
         <span>{(seconds / 3600).toFixed(1)}h</span>
       </div>
       <figure className="mt-auto rounded-lg bg-[var(--color-bg)] px-2.5 pt-2 pb-1.5">
-        <figcaption className="mb-1 text-[11px] font-medium text-[var(--color-muted)]">
-          {t(yearly ? 'activityCountByMonth' : 'activityCountByDay')}
+        <figcaption className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-[11px] font-medium text-[var(--color-muted)]">
+          <span>
+            {t(yearly ? 'activityCountByMonth' : 'activityDurationByDay')}
+          </span>
+          {!yearly && (
+            <span className="text-[10px] font-normal tabular-nums">
+              {t('longest')} {durationFormat.format(peak / 60)}
+            </span>
+          )}
         </figcaption>
         <ol role="list" className={`flex ${yearly ? 'gap-1' : 'gap-0.5'}`}>
-          {counts.map((count, index) => {
+          {values.map((value, index) => {
             const dayOrMonth = index + 1;
             const date = `${period}-${String(dayOrMonth).padStart(2, '0')}`;
-            const label = `${date} · ${count} ${unit}`;
+            const label = `${date} · ${yearly ? `${value} ${unit}` : durationFormat.format(value / 60)}`;
             const showTick =
               index === bucketCount - 1 ||
               (index % tickStep === 0 && index + lastTickGap < bucketCount);
@@ -120,11 +133,11 @@ function PeriodStats({
                     className={`min-h-px w-full rounded-t-sm ${
                       index === currentBucket
                         ? 'bg-[var(--color-accent)]'
-                        : count
+                        : value
                           ? 'bg-[var(--color-accent)]/55'
                           : 'bg-[var(--color-border)]'
                     }`}
-                    style={{ height: `${peak ? (count / peak) * 100 : 0}%` }}
+                    style={{ height: `${peak ? (value / peak) * 100 : 0}%` }}
                   />
                 </div>
                 <div aria-hidden="true" className="relative h-3.5">

@@ -22,20 +22,18 @@ interface HeatmapProps {
   onSelectActivity?: (a: Activity | null) => void;
 }
 
-type DisplayType = 'Run' | 'Treadmill' | 'Ride' | 'Hike' | 'Training';
+type DisplayType = 'Run' | 'Ride' | 'Hike' | 'Training';
 
 function toDisplayType(activity: Activity): DisplayType {
-  if (isTreadmillRun(activity)) return 'Treadmill';
   const { type } = activity;
-  if (type === 'Run') return 'Run';
+  if (type === 'Run' || isTreadmillRun(activity)) return 'Run';
   if (type === 'Ride') return 'Ride';
   if (type === 'Hike') return 'Hike';
   return 'Training';
 }
 
-const TYPE_PALETTES: Record<string, string[]> = {
+const TYPE_PALETTES: Record<DisplayType, string[]> = {
   Run: ['#fce2ef', '#f49bc9', '#db4d9b', '#b51e73'],
-  Treadmill: ['#c9eee2', '#86cbb8', '#338d77', '#0a6a55'],
   Ride: ['#bfdbfe', '#60a5fa', '#3b82f6', '#2563eb'],
   Hike: ['#bbf7d0', '#4ade80', '#22c55e', '#16a34a'],
   Training: ['#fce7f3', '#f9a8d4', '#ec4899', '#db2777'],
@@ -57,17 +55,16 @@ function getColor(distance: number, max: number, filter: SportFilter): string {
 }
 
 // Color for "all" mode: ratio is per-type (dayDist / typeMax)
-function getColorAll(typeRatio: number, displayType: string): string {
+function getColorAll(typeRatio: number, displayType: DisplayType): string {
   if (typeRatio === 0) return 'var(--color-border)';
   const level = Math.ceil(Math.min(typeRatio, 1) * 4);
-  const palette = TYPE_PALETTES[displayType] ?? TYPE_PALETTES.Training;
+  const palette = TYPE_PALETTES[displayType];
   return palette[level - 1] ?? palette[0];
 }
 
 function typeLabel(type: string, locale: string): string {
   const map: Record<string, { zh: string; en: string }> = {
     Run: { zh: '跑步', en: 'Run' },
-    Treadmill: { zh: '跑步机', en: 'Treadmill' },
     VirtualRun: { zh: '跑步机', en: 'Treadmill' },
     Ride: { zh: '骑行', en: 'Ride' },
     Hike: { zh: '徒步', en: 'Hike' },
@@ -102,9 +99,7 @@ function buildYearGrid(
     (s, a) => s + parseMovingTime(a.moving_time),
     0
   );
-  const runs = yearActivities.filter(
-    (a) => a.type === 'Run' || isTreadmillRun(a)
-  );
+  const runs = yearActivities.filter((a) => toDisplayType(a) === 'Run');
   // Average pace as distance-weighted mean speed (totalDistance / totalTime),
   // not an arithmetic mean of per-run speeds. M5 fix.
   const runDistance = runs.reduce((s, a) => s + a.distance, 0);
@@ -132,12 +127,11 @@ function buildYearGrid(
 
   // Per-type max (for "all" mode per-type intensity)
   // Training uses time (seconds), others use distance
-  const typeMaxMap: Record<string, number> = {
+  const typeMaxMap: Record<DisplayType, number> = {
     Run: 1,
     Ride: 1,
     Hike: 1,
     Training: 1,
-    Treadmill: 1,
   };
   if (isAll) {
     dayActivitiesMap.forEach((dayActs, day) => {
@@ -159,7 +153,7 @@ function buildYearGrid(
     distance: number;
     timeSecs: number;
     activities: Activity[];
-    domType: string;
+    domType: DisplayType;
     typeRatio: number;
   }[][] = [];
   const monthPositions: { label: string; weekIdx: number }[] = [];
@@ -181,7 +175,7 @@ function buildYearGrid(
       domType === 'Training'
         ? dayTimeMap.get(key) || 0
         : dayActs.reduce((s, a) => s + (a.distance > 0 ? a.distance : 0), 0);
-    const typeRatio = typeValue / (typeMaxMap[domType] ?? 1);
+    const typeRatio = typeValue / typeMaxMap[domType];
     grid[weekIdx].push({
       date: key,
       distance: dist,
@@ -278,8 +272,8 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
         )
         .map(toDisplayType)
     );
-    return (['Run', 'Treadmill', 'Ride', 'Hike', 'Training'] as const).filter(
-      (t) => types.has(t)
+    return (['Run', 'Ride', 'Hike', 'Training'] as const).filter((t) =>
+      types.has(t)
     );
   }, [activities, selectedYear, isAll]);
 

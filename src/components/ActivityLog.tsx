@@ -82,9 +82,9 @@ export function ActivityLog({
         ? t('treadmill')
         : activity.type === 'Run'
           ? t('outdoorRun')
-          : (sport?.[locale] ?? activity.type);
+          : sport[locale];
       const name = activityDisplayName(activity, locale, label);
-      return { activity, label, name, icon: sport?.icon ?? '📌' };
+      return { activity, label, name, icon: sport.icon };
     });
 
   return (

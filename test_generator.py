@@ -1,4 +1,5 @@
 import importlib
+from datetime import timedelta
 from pathlib import Path
 
 import polyline
@@ -105,6 +106,32 @@ def test_running_export_includes_legacy_treadmill(generator, tmp_path):
         assert exported[2]["name"] == "Run from keep"
         assert exported[2]["segments"] == []
         assert app.session.get(generator.Activity, 2).type == "VirtualRun"
+    finally:
+        app.session.close()
+        app.session.bind.dispose()
+
+
+def test_training_is_exported_without_distance(generator, tmp_path):
+    app = generator.Generator(tmp_path / "activities.db")
+    try:
+        date = "2026-01-01 12:00:00"
+        activity = {
+            "distance": 0,
+            "moving_time": timedelta(minutes=20),
+            "start_date": date,
+            "start_date_local": date,
+        }
+        app.session.add_all(
+            generator.Activity(run_id=index, type=activity_type, **activity)
+            for index, activity_type in enumerate(
+                ("StairStepper", "Boxing", "Training", "Run", "Walk"), start=1
+            )
+        )
+        app.session.commit()
+
+        exported = app.load()
+        assert {row["run_id"] for row in exported} == {1, 2, 3}
+        assert exported[0]["moving_time"] == "0:20:00"
     finally:
         app.session.close()
         app.session.bind.dispose()

@@ -20,18 +20,17 @@ export function summaryKey(date: string, period: SummaryPeriod): string {
 
 export function summarize(activities: Activity[]) {
   const distance = activities.reduce((sum, a) => sum + a.distance, 0);
-  const seconds = activities.reduce(
-    (sum, a) => sum + parseMovingTime(a.moving_time),
-    0
-  );
+  const durations = activities.map((a) => parseMovingTime(a.moving_time));
+  const seconds = durations.reduce((sum, duration) => sum + duration, 0);
   const heartRates = activities.filter((a) => (a.average_heartrate ?? 0) > 0);
-  const speeds = activities.map((a) => {
-    const time = parseMovingTime(a.moving_time);
+  const speeds = activities.map((a, index) => {
+    const time = durations[index];
     return time > 0 ? a.distance / time : 0;
   });
   return {
     distance,
     seconds,
+    longestSeconds: Math.max(0, ...durations),
     count: activities.length,
     speed: seconds > 0 ? distance / seconds : 0,
     maxDistance: Math.max(0, ...activities.map((a) => a.distance)),
@@ -58,7 +57,8 @@ export function groupSummary(activities: Activity[], period: SummaryPeriod) {
 export function summaryChart(
   activities: Activity[],
   period: SummaryPeriod,
-  key: string
+  key: string,
+  byDuration: boolean
 ) {
   const buckets = new Map<string, number>();
   const bucketFor = (a: Activity) => {
@@ -81,9 +81,12 @@ export function summaryChart(
     buckets.set(period === 'week' ? String(i) : String(i).padStart(2, '0'), 0);
   for (const activity of activities) {
     const bucket = bucketFor(activity);
-    buckets.set(bucket, (buckets.get(bucket) ?? 0) + activity.distance / 1000);
+    const value = byDuration
+      ? parseMovingTime(activity.moving_time) / 60
+      : activity.distance / 1000;
+    buckets.set(bucket, (buckets.get(bucket) ?? 0) + value);
   }
   return [...buckets.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([label, km]) => ({ label, km: Number(km.toFixed(2)) }));
+    .map(([label, value]) => ({ label, value: Number(value.toFixed(2)) }));
 }

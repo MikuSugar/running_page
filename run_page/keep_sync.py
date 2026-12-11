@@ -31,10 +31,18 @@ from utils import adjust_time
 KEEP_SPORT_TYPES = ["running", "hiking", "cycling"]
 KEEP2STRAVA = {
     "outdoorWalking": "Walk",
+    "indoorWalking": "Walk",
     "outdoorRunning": "Run",
     "outdoorCycling": "Ride",
+    "indoorCycling": "Ride",
     "indoorRunning": "Run",
     "mountaineering": "Hiking",
+    "stairClimbing": "StairStepper",
+}
+KEEP_INDOOR_SUBTYPES = {
+    "indoorRunning": "treadmill",
+    "indoorWalking": "indoor",
+    "indoorCycling": "indoor",
 }
 KEEP2TCX = {
     "outdoorWalking": "Walking",
@@ -197,6 +205,8 @@ def parse_raw_data_to_nametuple(
     run_data, old_gpx_ids, old_tcx_ids, with_gpx=False, with_tcx=False
 ):
     run_data = run_data["data"]
+    data_type = run_data["dataType"]
+    activity_type = KEEP2STRAVA.get(data_type, "Training")
     route_points = []
 
     # 5898009e387e28303988f3b7_9223370441312156007_rn middle
@@ -206,17 +216,17 @@ def parse_raw_data_to_nametuple(
     avg_heart_rate = None
     elevation_gain = None
     decoded_hr_data = []
-    if run_data["heartRate"]:
-        avg_heart_rate = run_data["heartRate"].get("averageHeartRate", None)
-        heart_rate_data = run_data["heartRate"].get("heartRates", None)
+    if heart_rate := run_data.get("heartRate"):
+        avg_heart_rate = heart_rate.get("averageHeartRate")
+        heart_rate_data = heart_rate.get("heartRates")
         if heart_rate_data:
             decoded_hr_data = decode_runmap_data(heart_rate_data)
         # fix #66
         if avg_heart_rate and avg_heart_rate < 0:
             avg_heart_rate = None
 
-    if run_data["geoPoints"]:
-        route_points = decode_runmap_data(run_data["geoPoints"], True)
+    if geo_points := run_data.get("geoPoints"):
+        route_points = decode_runmap_data(geo_points, True)
         for point in route_points:
             if TRANS_GCJ02_TO_WGS84:
                 point["latitude"], point["longitude"] = eviltransform.gcj2wgs(
@@ -241,22 +251,22 @@ def parse_raw_data_to_nametuple(
                 if index not in dropped_set
             ]
 
-        if (
-            run_data["dataType"].startswith("outdoor")
-            or run_data["dataType"] == "mountaineering"
-        ):
+        if data_type in KEEP2TCX and data_type != "indoorRunning":
             if with_gpx:
-                gpx_data = parse_points_to_gpx(
-                    run_data,
-                    route_points,
-                    KEEP2STRAVA[run_data["dataType"]],
-                )
-                elevation_gain = gpx_data.get_uphill_downhill().uphill
-                if str(keep_id) not in old_gpx_ids:
-                    download_keep_gpx(gpx_data.to_xml(), str(keep_id))
+                try:
+                    gpx_data = parse_points_to_gpx(
+                        run_data, route_points, activity_type
+                    )
+                except KeepGPXTimestampError as error:
+                    # The workout totals and geometry are still usable on the site.
+                    print(f"::warning::Skipping GPX export: {error}")
+                else:
+                    elevation_gain = gpx_data.get_uphill_downhill().uphill
+                    if str(keep_id) not in old_gpx_ids:
+                        download_keep_gpx(gpx_data.to_xml(), str(keep_id))
             if with_tcx:
                 tcx_data = parse_points_to_tcx(
-                    run_data, route_points, KEEP2TCX[run_data["dataType"]]
+                    run_data, route_points, KEEP2TCX[data_type]
                 )
                 # elevation_gain = tcx_data.get_uphill_downhill().uphill
                 if str(keep_id) not in old_tcx_ids:
@@ -274,28 +284,32 @@ def parse_raw_data_to_nametuple(
     if not run_data["duration"]:
         print(f"ID {keep_id} has no total time just ignore please check")
         return
-    activity_type = KEEP2STRAVA[run_data["dataType"]]
+    distance = (
+        (run_data.get("distance") or 0)
+        if activity_type in {"StairStepper", "Training"}
+        else run_data["distance"]
+    )
     d = {
         "id": int(keep_id),
         "name": f"{activity_type} from keep",
         "type": activity_type,
-        "subtype": (
-            "treadmill" if run_data["dataType"] == "indoorRunning" else activity_type
+        "subtype": KEEP_INDOOR_SUBTYPES.get(
+            data_type, data_type if activity_type == "Training" else activity_type
         ),
         "start_date": datetime.strftime(start_date, "%Y-%m-%d %H:%M:%S"),
         "end": datetime.strftime(end, "%Y-%m-%d %H:%M:%S"),
         "start_date_local": datetime.strftime(start_date_local, "%Y-%m-%d %H:%M:%S"),
         "end_local": datetime.strftime(end_local, "%Y-%m-%d %H:%M:%S"),
-        "length": run_data["distance"],
+        "length": distance,
         "average_heartrate": int(avg_heart_rate) if avg_heart_rate else None,
         "map": run_map(polyline_str),
         "start_latlng": start_latlng,
-        "distance": run_data["distance"],
+        "distance": distance,
         "moving_time": timedelta(seconds=run_data["duration"]),
         "elapsed_time": timedelta(
             seconds=int((run_data["endTime"] - run_data["startTime"]) // 1000)
         ),
-        "average_speed": run_data["distance"] / run_data["duration"],
+        "average_speed": distance / run_data["duration"],
         "elevation_gain": elevation_gain,
         "location_country": str(run_data.get("region", "")),
     }
@@ -350,6 +364,10 @@ def get_all_keep_tracks(
     return tracks
 
 
+class KeepGPXTimestampError(ValueError):
+    """A track point has no unambiguous timestamp within the activity."""
+
+
 def parse_points_to_gpx(run_data, run_points_data, sport_type):
     """Convert Keep track points to GPX with validated UTC timestamps."""
     start_ms = int(run_data["startTime"])
@@ -389,7 +407,7 @@ def parse_points_to_gpx(run_data, run_points_data, sport_type):
             if previous_ms <= candidate <= upper_ms
         ]
         if len(valid_times) != 1:
-            raise ValueError(
+            raise KeepGPXTimestampError(
                 f"Keep activity {activity_id}, point {index}: "
                 f"timestamp {stamp} has {len(valid_times)} valid interpretations"
             )

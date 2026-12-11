@@ -43,9 +43,10 @@ def run_keep_sync(email, password, keep_sports_data_api, with_download_gpx=False
     for track in _new_tracks:
         # By default only outdoor sports have latlng as well as GPX.
         if track.start_latlng is not None:
-            file_path = namedtuple("x", "gpx_file_path")(
-                os.path.join(GPX_FOLDER, str(track.id) + ".gpx")
-            )
+            path = os.path.join(GPX_FOLDER, str(track.id) + ".gpx")
+            if not os.path.isfile(path):
+                continue  # Leave failed GPX exports eligible for a later upload.
+            file_path = namedtuple("x", "gpx_file_path")(path)
         else:
             file_path = namedtuple("x", "gpx_file_path")(None)
         track = namedtuple("y", track._fields + file_path._fields)(*(track + file_path))

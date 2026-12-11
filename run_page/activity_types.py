@@ -1,4 +1,15 @@
 RUN_TYPES = ("Run", "VirtualRun")
+DISTANCE_SPORT_TYPES = RUN_TYPES + (
+    "TrailRun",
+    "Ride",
+    "MountainBikeRide",
+    "VirtualRide",
+    "Walk",
+    "IndoorWalk",
+    "indoorWalking",
+    "Hike",
+    "Hiking",
+)
 
 
 def is_treadmill_run(activity_type, subtype=None):

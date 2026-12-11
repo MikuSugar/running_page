@@ -1,7 +1,12 @@
 import { memo, useMemo, useRef, useState } from 'react';
 import { exportCard } from '../utils/exportCard';
 import type { Locale } from '../core/i18n';
-import { sports, sportTypeForActivity } from '../core/sports';
+import {
+  activityDisplayName,
+  sports,
+  sportTypeForActivity,
+  type SportCategory,
+} from '../core/sports';
 import type { Activity, SportFilter } from '../types';
 import {
   getAvailableYears,
@@ -28,18 +33,11 @@ const TYPE_PALETTES = {
   Ride: ['#bfdbfe', '#60a5fa', '#3b82f6', '#2563eb'],
   Walk: ['#ffe8bb', '#f7c574', '#e58c29', '#a75a14'],
   Hike: ['#a5dfcb', '#68c2a3', '#299e7b', '#0f6b55'],
-  Training: ['#fce7f3', '#f9a8d4', '#ec4899', '#db2777'],
+  Training: ['#eee5fa', '#cfb0ef', '#9c6bd2', '#7143a7'],
 };
 
-type DisplayType = keyof typeof TYPE_PALETTES;
+type DisplayType = SportCategory;
 const displayTypes = Object.keys(TYPE_PALETTES) as DisplayType[];
-
-function toDisplayType(activity: Activity): DisplayType {
-  const type = sportTypeForActivity(activity);
-  return Object.hasOwn(TYPE_PALETTES, type)
-    ? (type as DisplayType)
-    : 'Training';
-}
 
 // Color for single-filter modes (intensity by global max)
 function getColor(distance: number, max: number, filter: SportFilter): string {
@@ -66,20 +64,30 @@ function getColorAll(typeRatio: number, displayType: DisplayType): string {
 
 function typeLabel(type: string, locale: Locale): string {
   const map: Record<string, Record<Locale, string>> = {
-    Training: { zh: '训练', en: 'Training' },
     WeightTraining: { zh: '力量训练', en: 'Weight Training' },
     Workout: { zh: '综合训练', en: 'Workout' },
-    StairStepper: { zh: '楼梯机', en: 'Stair Stepper' },
     WaterSport: { zh: '水上运动', en: 'Water Sport' },
   };
-  return sports[type]?.[locale] ?? map[type]?.[locale] ?? type;
+  return sports[type as SportCategory]?.[locale] ?? map[type]?.[locale] ?? type;
 }
 
 // Dominant display type for a day (by distance; Training is fallback)
 function dominantDisplayType(acts: Activity[]): DisplayType {
   if (acts.length === 0) return 'Training';
   const sorted = [...acts].sort((a, b) => b.distance - a.distance);
-  return toDisplayType(sorted[0]);
+  return sportTypeForActivity(sorted[0]);
+}
+
+function displayTotal(activities: Activity[], type: DisplayType) {
+  return activities.reduce((total, activity) => {
+    if (sportTypeForActivity(activity) !== type) return total;
+    return (
+      total +
+      (type === 'Training'
+        ? parseMovingTime(activity.moving_time)
+        : activity.distance)
+    );
+  }, 0);
 }
 
 function buildYearGrid(
@@ -97,7 +105,7 @@ function buildYearGrid(
     (s, a) => s + parseMovingTime(a.moving_time),
     0
   );
-  const runs = yearActivities.filter((a) => toDisplayType(a) === 'Run');
+  const runs = yearActivities.filter((a) => sportTypeForActivity(a) === 'Run');
   // Average pace as distance-weighted mean speed (totalDistance / totalTime),
   // not an arithmetic mean of per-run speeds. M5 fix.
   const runDistance = runs.reduce((s, a) => s + a.distance, 0);
@@ -106,17 +114,12 @@ function buildYearGrid(
 
   // Per-day totals
   const dayMap = new Map<string, number>();
-  const dayTimeMap = new Map<string, number>(); // date → total seconds (for Training)
   const dayActivitiesMap = new Map<string, Activity[]>();
   for (const a of yearActivities) {
     const day = a.start_date_local.slice(0, 10);
     dayMap.set(
       day,
       (dayMap.get(day) || 0) + (isGym ? 1 : a.distance > 0 ? a.distance : 1)
-    );
-    dayTimeMap.set(
-      day,
-      (dayTimeMap.get(day) || 0) + parseMovingTime(a.moving_time)
     );
     const arr = dayActivitiesMap.get(day) || [];
     arr.push(a);
@@ -133,12 +136,9 @@ function buildYearGrid(
     Training: 1,
   };
   if (isAll) {
-    dayActivitiesMap.forEach((dayActs, day) => {
+    dayActivitiesMap.forEach((dayActs) => {
       const domType = dominantDisplayType(dayActs);
-      const value =
-        domType === 'Training'
-          ? dayTimeMap.get(day) || 0
-          : dayActs.reduce((s, a) => s + (a.distance > 0 ? a.distance : 0), 0);
+      const value = displayTotal(dayActs, domType);
       if (value > typeMaxMap[domType]) typeMaxMap[domType] = value;
     });
   }
@@ -150,7 +150,7 @@ function buildYearGrid(
   const grid: {
     date: string;
     distance: number;
-    timeSecs: number;
+    typeValue: number;
     activities: Activity[];
     domType: DisplayType;
     typeRatio: number;
@@ -170,15 +170,12 @@ function buildYearGrid(
     const dayActs = dayActivitiesMap.get(key) || [];
     const dist = dayMap.get(key) || 0;
     const domType = dominantDisplayType(dayActs);
-    const typeValue =
-      domType === 'Training'
-        ? dayTimeMap.get(key) || 0
-        : dayActs.reduce((s, a) => s + (a.distance > 0 ? a.distance : 0), 0);
+    const typeValue = displayTotal(dayActs, domType);
     const typeRatio = typeValue / typeMaxMap[domType];
     grid[weekIdx].push({
       date: key,
       distance: dist,
-      timeSecs: dayTimeMap.get(key) || 0,
+      typeValue,
       activities: dayActs,
       domType,
       typeRatio,
@@ -269,7 +266,7 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
             yearToCheck === null ||
             new Date(a.start_date_local).getFullYear() === yearToCheck
         )
-        .map(toDisplayType)
+        .map(sportTypeForActivity)
     );
     return displayTypes.filter((type) => types.has(type));
   }, [activities, selectedYear, isAll]);
@@ -602,8 +599,8 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
                         : isGym
                           ? `${day.date}: ${day.distance} session(s)`
                           : day.domType === 'Training'
-                            ? `${day.date}: ${Math.round(day.timeSecs / 60)}min`
-                            : `${day.date}: ${(day.activities.reduce((s, a) => s + a.distance, 0) / 1000).toFixed(1)} km`;
+                            ? `${day.date}: ${Math.round(day.typeValue / 60)} ${locale === 'zh' ? '分钟' : 'min'}`
+                            : `${day.date}: ${(day.typeValue / 1000).toFixed(1)} km`;
                     return (
                       <button
                         type="button"
@@ -660,8 +657,11 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
               className="rounded-md border border-[var(--color-border)] px-2 text-xs hover:bg-[var(--color-bg)]"
               onClick={() => onSelectActivity?.(activity)}
             >
-              {activity.start_date_local.slice(11, 16)} · {activity.name} ·{' '}
-              {(activity.distance / 1000).toFixed(1)} km
+              {activity.start_date_local.slice(11, 16)} ·{' '}
+              {activityDisplayName(activity, locale)} ·{' '}
+              {sportTypeForActivity(activity) === 'Training'
+                ? `${Math.round(parseMovingTime(activity.moving_time) / 60)} ${locale === 'zh' ? '分钟' : 'min'}`
+                : `${(activity.distance / 1000).toFixed(1)} km`}
             </button>
           ))}
           <button

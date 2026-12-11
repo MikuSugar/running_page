@@ -1,7 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { useLocale } from '@/hooks/useLocale';
-import { sports, sportTypeForActivity } from '@/core/sports';
+import {
+  sports,
+  sportTypeForActivity,
+  type SportCategory,
+} from '@/core/sports';
 import { drawDistance, plotPosition } from './plot';
 import type { Series } from './plot';
 import { distanceSeries } from './series';
@@ -196,19 +200,25 @@ const CumulativeDistance = ({
   const { locale } = useLocale();
   const zh = locale === 'zh';
   const titleId = useId();
-  const [type, setType] = useState('Run');
+  const [type, setType] = useState<SportCategory | 'all'>('Run');
   const options = useMemo(
-    () => [...new Set(['Run', ...activities.map(sportTypeForActivity)])],
+    () => [
+      ...new Set<SportCategory>([
+        'Run',
+        ...activities.map(sportTypeForActivity),
+      ]),
+    ],
     [activities]
   );
   const series = useMemo(
     () => distanceSeries(activities, year, type),
     [activities, year, type]
   );
-  const sportName = sports[type]?.[locale] ?? type;
+  const sportName =
+    type === 'all' ? (zh ? '运动' : 'activity') : sports[type][locale];
   const title = zh
-    ? `${year ? `${year} 年` : ''}累计${type === 'all' ? '运动' : sportName}距离`
-    : `Cumulative ${type === 'all' ? 'activity' : sportName.toLowerCase()} distance${year ? ` in ${year}` : ''}`;
+    ? `${year ? `${year} 年` : ''}累计${sportName}距离`
+    : `Cumulative ${sportName.toLowerCase()} distance${year ? ` in ${year}` : ''}`;
   const distanceFormat = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
@@ -234,11 +244,13 @@ const CumulativeDistance = ({
             }
             className={styles.sportSelect}
             value={type}
-            onChange={(event) => setType(event.target.value)}
+            onChange={(event) =>
+              setType(event.target.value as SportCategory | 'all')
+            }
           >
             {options.map((option) => (
               <option key={option} value={option}>
-                {sports[option]?.[locale] ?? option}
+                {sports[option][locale]}
               </option>
             ))}
             <option value="all">{zh ? '全部运动' : 'All activities'}</option>

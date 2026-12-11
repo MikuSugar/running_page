@@ -1,13 +1,15 @@
 import type { Locale } from './i18n';
 import type { Activity } from './types';
 
-export const sports: Record<string, { zh: string; en: string; icon: string }> =
-  {
-    Run: { zh: '跑步', en: 'Running', icon: '🏃' },
-    Ride: { zh: '骑行', en: 'Cycling', icon: '🚴' },
-    Walk: { zh: '散步', en: 'Walking', icon: '🚶' },
-    Hike: { zh: '徒步', en: 'Hiking', icon: '🥾' },
-  };
+export const sports = {
+  Run: { zh: '跑步', en: 'Running', icon: '🏃' },
+  Ride: { zh: '骑行', en: 'Cycling', icon: '🚴' },
+  Walk: { zh: '散步', en: 'Walking', icon: '🚶' },
+  Hike: { zh: '徒步', en: 'Hiking', icon: '🥾' },
+  Training: { zh: '训练', en: 'Training', icon: '💪' },
+};
+
+export type SportCategory = keyof typeof sports;
 
 type ActivityType = Pick<Activity, 'type' | 'subtype'>;
 type NamedActivity = ActivityType & Pick<Activity, 'name'>;
@@ -32,16 +34,32 @@ export function normalizeActivity<T extends NamedActivity>(activity: T): T {
   };
 }
 
-export function sportTypeForActivity(activity: ActivityType): string {
-  if (isTreadmillRun(activity)) return 'Run';
-  if (activity.type === 'Hiking') return 'Hike';
-  return activity.type;
+export function sportTypeForActivity({ type }: ActivityType): SportCategory {
+  switch (type) {
+    case 'Run':
+    case 'TrailRun':
+    case 'VirtualRun':
+      return 'Run';
+    case 'Ride':
+    case 'MountainBikeRide':
+    case 'VirtualRide':
+      return 'Ride';
+    case 'Walk':
+    case 'IndoorWalk':
+    case 'indoorWalking':
+      return 'Walk';
+    case 'Hike':
+    case 'Hiking':
+      return 'Hike';
+    default:
+      return 'Training';
+  }
 }
 
 export function activityDisplayName(
   activity: NamedActivity,
   locale: Locale,
-  label = sports[sportTypeForActivity(activity)]?.[locale] ?? activity.type
+  label = sports[sportTypeForActivity(activity)][locale]
 ): string {
   return locale === 'zh' && activity.name === `${activity.type} from keep`
     ? `Keep ${label}`

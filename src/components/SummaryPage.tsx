@@ -13,9 +13,10 @@ import {
   activityDisplayName,
   sports,
   sportTypeForActivity,
+  type SportCategory,
 } from '../core/sports';
 import { useLocale } from '../hooks/useLocale';
-import { formatPace } from '../hooks/useActivities';
+import { formatPace, parseMovingTime } from '../hooks/useActivities';
 import {
   groupSummary,
   summaryKey,
@@ -30,49 +31,66 @@ const panel =
   'rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-5 sm:p-6';
 const number = (value: number) =>
   value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+const duration = (seconds: number) =>
+  `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
 
 function SummaryCard({
   activities,
   period,
   label,
   zh,
+  training,
   onSelectActivity,
 }: {
   activities: Activity[];
   period: SummaryPeriod;
   label: string;
   zh: boolean;
+  training: boolean;
   onSelectActivity: (a: Activity) => void;
 }) {
   const stats = summarize(activities);
-  const chart = summaryChart(activities, period, label);
+  const chart = summaryChart(activities, period, label, training);
+  const unit = training ? (zh ? '分钟' : 'min') : 'km';
+  const heartRate = [
+    zh ? '平均心率' : 'Average heart rate',
+    stats.heartRate ? `${Math.round(stats.heartRate)} bpm` : '—',
+  ];
   const metrics = [
     [zh ? '活动次数' : 'Activities', String(stats.count)],
-    [
-      zh ? '运动时间' : 'Moving time',
-      `${Math.floor(stats.seconds / 3600)}h ${Math.floor((stats.seconds % 3600) / 60)}m`,
-    ],
-    [
-      zh ? '平均配速' : 'Average pace',
-      stats.speed > 0 ? `${formatPace(stats.speed)} /km` : '—',
-    ],
-    [
-      zh ? '平均心率' : 'Average heart rate',
-      stats.heartRate ? `${Math.round(stats.heartRate)} bpm` : '—',
-    ],
-    [
-      zh ? '最远距离' : 'Longest activity',
-      `${number(stats.maxDistance / 1000)} km`,
-    ],
-    [
-      zh ? '最快配速' : 'Fastest pace',
-      stats.maxSpeed > 0 ? `${formatPace(stats.maxSpeed)} /km` : '—',
-    ],
-    [
-      zh ? '平均距离' : 'Average distance',
-      `${number(stats.distance / stats.count / 1000)} km`,
-    ],
-    [zh ? '累计爬升' : 'Elevation gain', `${number(stats.elevation)} m`],
+    ...(training
+      ? [
+          [
+            zh ? '平均训练时长' : 'Average training time',
+            duration(stats.seconds / stats.count),
+          ],
+          [
+            zh ? '最长训练时长' : 'Longest training time',
+            duration(stats.longestSeconds),
+          ],
+          heartRate,
+        ]
+      : [
+          [zh ? '运动时间' : 'Moving time', duration(stats.seconds)],
+          [
+            zh ? '平均配速' : 'Average pace',
+            stats.speed > 0 ? `${formatPace(stats.speed)} /km` : '—',
+          ],
+          heartRate,
+          [
+            zh ? '最远距离' : 'Longest activity',
+            `${number(stats.maxDistance / 1000)} km`,
+          ],
+          [
+            zh ? '最快配速' : 'Fastest pace',
+            stats.maxSpeed > 0 ? `${formatPace(stats.maxSpeed)} /km` : '—',
+          ],
+          [
+            zh ? '平均距离' : 'Average distance',
+            `${number(stats.distance / stats.count / 1000)} km`,
+          ],
+          [zh ? '累计爬升' : 'Elevation gain', `${number(stats.elevation)} m`],
+        ]),
   ];
   const chartUnit =
     period === 'life'
@@ -105,9 +123,9 @@ function SummaryCard({
             : label}
         </h2>
         <p className="text-2xl font-semibold text-[var(--color-accent)] tabular-nums">
-          {number(stats.distance / 1000)}{' '}
+          {number(training ? stats.seconds / 60 : stats.distance / 1000)}{' '}
           <span className="text-sm font-normal text-[var(--color-muted)]">
-            km
+            {unit}
           </span>
         </p>
       </div>
@@ -121,7 +139,7 @@ function SummaryCard({
       </dl>
       <div
         role="img"
-        aria-label={`${label}: ${chart.map((d) => `${d.label}: ${d.km} km`).join(', ')}`}
+        aria-label={`${label}: ${chart.map((d) => `${d.label}: ${d.value} ${unit}`).join(', ')}`}
       >
         <div className="h-40 w-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
@@ -156,8 +174,8 @@ function SummaryCard({
                 }}
               />
               <Bar
-                dataKey="km"
-                name="km"
+                dataKey="value"
+                name={unit}
                 fill="var(--color-accent)"
                 radius={[3, 3, 0, 0]}
                 maxBarSize={32}
@@ -167,7 +185,7 @@ function SummaryCard({
           </ResponsiveContainer>
         </div>
         <p className="mt-1 text-right text-xs text-[var(--color-muted)]">
-          {chartUnit} · km
+          {chartUnit} · {unit}
         </p>
       </div>
       {period === 'day' && (
@@ -183,7 +201,10 @@ function SummaryCard({
                 {activityDisplayName(a, zh ? 'zh' : 'en')}
               </span>
               <span className="shrink-0 text-[var(--color-accent)]">
-                {number(a.distance / 1000)} km ↗
+                {training
+                  ? duration(parseMovingTime(a.moving_time))
+                  : `${number(a.distance / 1000)} km`}{' '}
+                ↗
               </span>
             </button>
           ))}
@@ -203,7 +224,7 @@ export function SummaryPage({
   const { locale, t } = useLocale();
   const zh = locale === 'zh';
   const [period, setPeriod] = useState<SummaryPeriod>('month');
-  const [sport, setSport] = useState('all');
+  const [sport, setSport] = useState<SportCategory | 'all'>('all');
   const [year, setYear] = useState('all');
   const [limit, setLimit] = useState(12);
   const sportOptions = useMemo(
@@ -255,14 +276,14 @@ export function SummaryPage({
               className={`${control} ml-2`}
               value={sport}
               onChange={(e) => {
-                setSport(e.target.value);
+                setSport(e.target.value as SportCategory | 'all');
                 setLimit(12);
               }}
             >
               <option value="all">{zh ? '全部运动' : 'All sports'}</option>
               {sportOptions.map((s) => (
                 <option key={s} value={s}>
-                  {sports[s]?.[locale] ?? s}
+                  {sports[s][locale]}
                 </option>
               ))}
             </select>
@@ -330,6 +351,7 @@ export function SummaryPage({
               activities={items}
               period={period}
               zh={zh}
+              training={sport === 'Training'}
               onSelectActivity={onSelectActivity}
             />
           ))}

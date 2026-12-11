@@ -26,6 +26,7 @@ type LogSport = SportCategory | 'Treadmill';
 type TypeFilter = 'all' | LogSport;
 
 const logDistances = [0, 10, 20, 40] as const;
+const logCalories = [0, 100, 300, 500] as const;
 const logSports: LogSport[] = [
   'Run',
   'Treadmill',
@@ -34,6 +35,14 @@ const logSports: LogSport[] = [
   'Hike',
   'Training',
 ];
+
+function filterButtonClass(active: boolean): string {
+  return `rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap ${
+    active
+      ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
+      : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'
+  }`;
+}
 
 function logSportForActivity(activity: Activity): LogSport {
   return isTreadmillRun(activity)
@@ -57,6 +66,8 @@ export function ActivityLog({
   const [distFilter, setDistFilter] =
     useState<(typeof logDistances)[number]>(0);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [calorieFilter, setCalorieFilter] =
+    useState<(typeof logCalories)[number]>(0);
   const minimumDistance = distFilter * 1000;
 
   const sportLabel = (sport: LogSport) => {
@@ -69,14 +80,15 @@ export function ActivityLog({
     const filtered = activities.filter(
       (a) =>
         (typeFilter === 'all' || logSportForActivity(a) === typeFilter) &&
-        (minimumDistance === 0 || a.distance >= minimumDistance)
+        (minimumDistance === 0 || a.distance >= minimumDistance) &&
+        (calorieFilter === 0 || (a.calories ?? 0) >= calorieFilter)
     );
     return filtered.sort(
       (a, b) =>
         new Date(b.start_date_local).getTime() -
         new Date(a.start_date_local).getTime()
     );
-  }, [activities, typeFilter, minimumDistance]);
+  }, [activities, typeFilter, minimumDistance, calorieFilter]);
   const selectedId = selectedActivity?.run_id;
   const [previousSelection, setPreviousSelection] = useState(selectedId);
   const [previousSorted, setPreviousSorted] = useState(sorted);
@@ -99,6 +111,12 @@ export function ActivityLog({
           selectedActivity.distance < minimumDistance
         ) {
           setDistFilter(0);
+        }
+        if (
+          calorieFilter > 0 &&
+          (selectedActivity.calories ?? 0) < calorieFilter
+        ) {
+          setCalorieFilter(0);
         }
       }
       setPage(
@@ -151,7 +169,7 @@ export function ActivityLog({
             setYear(null);
             setPage(0);
           }}
-          className={`rounded-full px-3 py-1 text-xs font-medium ${year === null ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
+          className={filterButtonClass(year === null)}
         >
           {t('all')}
         </button>
@@ -164,33 +182,54 @@ export function ActivityLog({
               setYear(y);
               setPage(0);
             }}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${year === y ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
+            className={filterButtonClass(year === y)}
           >
             {y}
           </button>
         ))}
       </div>
 
-      {/* Distance filter */}
-      <div
-        role="group"
-        aria-label={locale === 'zh' ? '距离筛选' : 'Distance filter'}
-        className="mb-3 flex items-center gap-2"
-      >
-        {logDistances.map((km) => (
-          <button
-            key={km}
-            aria-pressed={distFilter === km}
-            onClick={() => {
-              onSelectActivity?.(null);
-              setDistFilter(km);
-              setPage(0);
-            }}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${distFilter === km ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
-          >
-            {km === 0 ? t('all') : `${km}km+`}
-          </button>
-        ))}
+      <div className="mb-3 flex flex-wrap gap-x-5 gap-y-3">
+        <div
+          role="group"
+          aria-label={locale === 'zh' ? '距离筛选' : 'Distance filter'}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {logDistances.map((km) => (
+            <button
+              key={km}
+              aria-pressed={distFilter === km}
+              onClick={() => {
+                onSelectActivity?.(null);
+                setDistFilter(km);
+                setPage(0);
+              }}
+              className={filterButtonClass(distFilter === km)}
+            >
+              {km === 0 ? t('all') : `${km}km+`}
+            </button>
+          ))}
+        </div>
+        <div
+          role="group"
+          aria-label={t('calorieFilter')}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {logCalories.map((kcal) => (
+            <button
+              key={kcal}
+              aria-pressed={calorieFilter === kcal}
+              onClick={() => {
+                onSelectActivity?.(null);
+                setCalorieFilter(kcal);
+                setPage(0);
+              }}
+              className={filterButtonClass(calorieFilter === kcal)}
+            >
+              {kcal === 0 ? t('allCalories') : `≥${kcal} ${t('calorieUnit')}`}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div
@@ -207,7 +246,7 @@ export function ActivityLog({
               setTypeFilter(sport);
               setPage(0);
             }}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${typeFilter === sport ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
+            className={filterButtonClass(typeFilter === sport)}
           >
             {sport === 'all' ? t('allActivityTypes') : sportLabel(sport)}
           </button>

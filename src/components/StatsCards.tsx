@@ -17,16 +17,39 @@ const statsCard =
 function PeriodStats({
   title,
   period,
+  today,
   activities,
   unit,
   iconPath,
 }: {
   title: string;
   period: string;
+  today: string;
   activities: Activity[];
   unit: string;
   iconPath: string;
 }) {
+  const { t } = useLocale();
+  const yearly = period.length === 4;
+  const bucketCount = yearly
+    ? 12
+    : new Date(
+        Number(period.slice(0, 4)),
+        Number(period.slice(5)),
+        0
+      ).getDate();
+  const dateOffset = yearly ? 5 : 8;
+  const bucketIndex = (date: string) =>
+    Number(date.slice(dateOffset, dateOffset + 2)) - 1;
+  const currentBucket = today.startsWith(period) ? bucketIndex(today) : -1;
+  const counts = Array<number>(bucketCount).fill(0);
+  for (const activity of activities) {
+    const index = bucketIndex(activity.start_date_local);
+    if (index >= 0 && index < bucketCount) counts[index]++;
+  }
+  const peak = Math.max(...counts);
+  const tickStep = yearly ? 3 : 7;
+  const lastTickGap = yearly ? 2 : 4;
   const distance = activities.reduce(
     (total, activity) => total + activity.distance,
     0
@@ -37,8 +60,11 @@ function PeriodStats({
   );
 
   return (
-    <section aria-label={title} className={statsCard}>
-      <header className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
+    <section
+      aria-label={title}
+      className={`${statsCard} flex min-w-0 flex-col`}
+    >
+      <header className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
         <h2 className="flex items-center gap-1.5 font-medium">
           <svg
             aria-hidden="true"
@@ -52,7 +78,12 @@ function PeriodStats({
           </svg>
           {title}
         </h2>
-        <time dateTime={period}>{period}</time>
+        <time
+          dateTime={period}
+          className="rounded-md bg-[var(--color-bg)] px-1.5 py-0.5 tabular-nums"
+        >
+          {period}
+        </time>
       </header>
       <p className="font-mono text-3xl font-bold whitespace-nowrap">
         {formatDistance(distance)}
@@ -60,12 +91,54 @@ function PeriodStats({
           km
         </span>
       </p>
-      <div className="mt-3 flex items-center justify-between gap-2 text-sm text-[var(--color-muted)]">
+      <div className="mt-1 mb-3 flex items-center justify-between gap-2 text-sm text-[var(--color-muted)] tabular-nums">
         <span>
           {activities.length} {unit}
         </span>
         <span>{(seconds / 3600).toFixed(1)}h</span>
       </div>
+      <figure className="mt-auto rounded-lg bg-[var(--color-bg)] px-2.5 pt-2 pb-1.5">
+        <figcaption className="mb-1 text-[11px] font-medium text-[var(--color-muted)]">
+          {t(yearly ? 'activityCountByMonth' : 'activityCountByDay')}
+        </figcaption>
+        <ol role="list" className={`flex ${yearly ? 'gap-1' : 'gap-0.5'}`}>
+          {counts.map((count, index) => {
+            const dayOrMonth = index + 1;
+            const date = `${period}-${String(dayOrMonth).padStart(2, '0')}`;
+            const label = `${date} · ${count} ${unit}`;
+            const showTick =
+              index === bucketCount - 1 ||
+              (index % tickStep === 0 && index + lastTickGap < bucketCount);
+            return (
+              <li key={date} title={label} className="min-w-0 flex-1">
+                <span className="sr-only">{label}</span>
+                <div
+                  aria-hidden="true"
+                  className="flex h-8 items-end border-b border-[var(--color-border)]"
+                >
+                  <div
+                    className={`min-h-px w-full rounded-t-sm ${
+                      index === currentBucket
+                        ? 'bg-[var(--color-accent)]'
+                        : count
+                          ? 'bg-[var(--color-accent)]/55'
+                          : 'bg-[var(--color-border)]'
+                    }`}
+                    style={{ height: `${peak ? (count / peak) * 100 : 0}%` }}
+                  />
+                </div>
+                <div aria-hidden="true" className="relative h-3.5">
+                  {showTick && (
+                    <span className="absolute left-1/2 -translate-x-1/2 text-[10px] text-[var(--color-muted)] tabular-nums">
+                      {dayOrMonth}
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </figure>
     </section>
   );
 }
@@ -80,7 +153,8 @@ export const StatsCards = memo(function StatsCards({
   const { t, locale } = useLocale();
   const [now] = useState(() => new Date());
   const currentYear = year ?? now.getFullYear();
-  const month = toLocalDateStr(now).slice(0, 7);
+  const today = toLocalDateStr(now);
+  const month = today.slice(0, 7);
   const yearActivities = activities.filter(
     (activity) => activity.start_date_local.slice(0, 4) === String(currentYear)
   );
@@ -104,7 +178,6 @@ export const StatsCards = memo(function StatsCards({
 
   let currentStreak = 0;
   if (sortedDates.length > 0) {
-    const today = toLocalDateStr(now);
     const yesterday = toLocalDateStr(new Date(now.getTime() - 86400000));
     if (sortedDates[0] === today || sortedDates[0] === yesterday) {
       let expected = sortedDates[0];
@@ -259,6 +332,7 @@ export const StatsCards = memo(function StatsCards({
       <PeriodStats
         title={t('yearlyStats')}
         period={String(currentYear)}
+        today={today}
         activities={yearActivities}
         unit={unit}
         iconPath="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
@@ -266,6 +340,7 @@ export const StatsCards = memo(function StatsCards({
       <PeriodStats
         title={t('monthlyStats')}
         period={month}
+        today={today}
         activities={monthActivities}
         unit={unit}
         iconPath="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"

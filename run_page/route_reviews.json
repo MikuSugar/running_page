@@ -53,8 +53,10 @@
     "type": "Hiking"
   },
   "9223370246450391807": {
-    "abnormal": true,
+    "abnormal": false,
+    "reason": "Confirmed scenic-area boardwalk",
     "route": "f7c8d0d221c754e83ccb8326d8d3684c9d549bd67e9b635d12b5d17ef6cc7786",
+    "source": "manual",
     "type": "Walk"
   },
   "9223370246466893807": {
@@ -181,8 +183,10 @@
     "route": "5c92a722637837accc88075e9f780b9fa405b40420f6343a914e99e0861b7477"
   },
   "9223370277442326807": {
-    "abnormal": true,
+    "abnormal": false,
+    "reason": "Confirmed bridge crossing",
     "route": "dc97cc613be23f1cc2a69eb8fce34bea5feb656eb8e5080aef5b094ef128d1a1",
+    "source": "manual",
     "type": "Walk"
   },
   "9223370277557603807": {
@@ -391,18 +395,24 @@
     "type": "Walk"
   },
   "9223370290582053807": {
-    "abnormal": true,
+    "abnormal": false,
+    "reason": "Confirmed bridge crossing",
     "route": "fd4439c9931a38b1cb4c348f7f16f365644443aa965d5757a0d20c126c279bbc",
+    "source": "manual",
     "type": "Walk"
   },
   "9223370290662389807": {
-    "abnormal": true,
+    "abnormal": false,
+    "reason": "Confirmed bridge crossing",
     "route": "d6f7301f9af5a9fe5c2100e9ce90a112ae380a6352e4c0c8254d293f63f57a0f",
+    "source": "manual",
     "type": "Walk"
   },
   "9223370290752657807": {
-    "abnormal": true,
+    "abnormal": false,
+    "reason": "Confirmed bridge crossing",
     "route": "819515d325f5e24533bb29e54743fa4329b0a07c018ac7e9a00b56285dec00dc",
+    "source": "manual",
     "type": "Walk"
   },
   "9223370291016086807": {

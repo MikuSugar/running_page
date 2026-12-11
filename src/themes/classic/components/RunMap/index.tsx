@@ -55,6 +55,7 @@ interface IRunMapProps {
   setViewState: (_viewState: IViewState) => void;
   changeYear: (_year: string) => void;
   geoData: FeatureCollection<RPGeometry>;
+  noRouteMessage?: string;
   thisYear: string;
   animationTrigger?: number; // Optional trigger to force animation replay
 }
@@ -71,6 +72,7 @@ const RunMap = ({
   setViewState,
   changeYear,
   geoData,
+  noRouteMessage,
   thisYear,
   animationTrigger,
 }: IRunMapProps) => {
@@ -454,6 +456,14 @@ const RunMap = ({
       cooperativeGestures={isTouchDevice()}
       mapboxAccessToken={mapboxAccessToken}
     >
+      {noRouteMessage && (
+        <div
+          className="pointer-events-none absolute inset-0 grid place-items-center bg-(--color-bg)/75 text-[13px]"
+          role="status"
+        >
+          {noRouteMessage}
+        </div>
+      )}
       {mapError && (
         <div className={styles.mapErrorNotification}>
           <span>⚠️ {mapError}</span>

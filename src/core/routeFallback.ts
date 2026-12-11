@@ -12,8 +12,6 @@ export interface RouteFields {
   abnormal?: boolean;
 }
 
-type MappedActivity = RouteFields & { start_date_local: string };
-
 export const RUN_ROUTE_COLOR = '#b51e73';
 export const SELECTED_ROUTE_COLOR = '#941052';
 
@@ -108,27 +106,3 @@ export const hasOverviewRoute = (activity: RouteFields) => {
   const { segments, abnormal } = getRoute(activity);
   return !abnormal && segments.length > 0;
 };
-
-/** Find the earlier mapped activity when an outdoor selection lacks a route. */
-export function routeForActivity<T extends MappedActivity>(
-  selected: T,
-  activities: readonly T[]
-): T | null {
-  if (isTreadmillRun(selected)) return null;
-  if (hasRoute(selected)) return selected;
-  if (selected.abnormal) return null;
-  let latest: T | null = null;
-  let latestLocal = '';
-  for (const activity of activities) {
-    const local = activity.start_date_local;
-    if (
-      local < selected.start_date_local &&
-      local > latestLocal &&
-      hasOverviewRoute(activity)
-    ) {
-      latest = activity;
-      latestLocal = local;
-    }
-  }
-  return latest;
-}

@@ -3,8 +3,6 @@ import type maplibregl from 'maplibre-gl';
 import type { Activity } from '../types';
 import {
   getRoute,
-  hasRoute,
-  routeForActivity,
   RUN_ROUTE_COLOR,
   SELECTED_ROUTE_COLOR,
 } from '../core/routeFallback';
@@ -15,7 +13,6 @@ import './RouteMap.css';
 
 export interface RouteMapProps {
   activities: Activity[];
-  allActivities?: Activity[];
   selectedActivity?: Activity | null;
   dark?: boolean;
   onClearSelection?: () => void;
@@ -46,12 +43,11 @@ function loadMapEngine(provider: MapProvider) {
 
 export function RouteMapCanvas({
   activities,
-  allActivities = activities,
   selectedActivity,
   dark,
   onClearSelection,
 }: RouteMapProps) {
-  const { locale } = useLocale();
+  const { locale, t } = useLocale();
   const zh = locale === 'zh';
   const panelRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -70,22 +66,8 @@ export function RouteMapCanvas({
       ? `mapbox://styles/mapbox/${dark === false ? 'light' : 'dark'}-v11`
       : `https://basemaps.cartocdn.com/gl/${dark === false ? 'positron' : 'dark-matter'}-gl-style/style.json`;
 
-  const displayActivity = useMemo(
-    () =>
-      selectedActivity
-        ? routeForActivity(selectedActivity, allActivities)
-        : null,
-    [selectedActivity, allActivities]
-  );
-  const fallbackActivity =
-    selectedActivity && !hasRoute(selectedActivity) ? displayActivity : null;
-
   const routes = useMemo(() => {
-    const items = selectedActivity
-      ? displayActivity
-        ? [displayActivity]
-        : []
-      : activities;
+    const items = selectedActivity ? [selectedActivity] : activities;
     return items.flatMap((activity) => {
       const { segments, abnormal } = getRoute(activity);
       if (!segments.length || (abnormal && !selectedActivity)) return [];
@@ -97,7 +79,7 @@ export function RouteMapCanvas({
         },
       ];
     });
-  }, [activities, selectedActivity, displayActivity]);
+  }, [activities, selectedActivity]);
 
   const routeBounds = useMemo(() => {
     const bounds = new engine.LngLatBounds();
@@ -320,25 +302,15 @@ export function RouteMapCanvas({
           </button>
         </div>
       </div>
-      {fallbackActivity && (
-        <p
-          role="status"
-          className="px-4 pb-2 text-xs text-[var(--color-muted)]"
-        >
-          {zh
-            ? `此活动没有可用的 GPS 轨迹，现显示之前最近一次有轨迹的活动：${fallbackActivity.name}（${fallbackActivity.start_date_local}）。`
-            : `This activity has no usable GPS route. Showing the most recent earlier mapped activity: ${fallbackActivity.name} (${fallbackActivity.start_date_local}).`}
-        </p>
-      )}
       <div className="route-map-body">
         <div ref={containerRef} className="h-full w-full" />
         {!routes.length && (
           <div className="route-map-empty" role="status">
-            {zh
-              ? selectedActivity
-                ? '这次活动没有 GPS 轨迹'
-                : '当前筛选没有 GPS 轨迹'
-              : 'No GPS route available'}
+            {selectedActivity
+              ? t('activityNoGpsRoute')
+              : zh
+                ? '当前筛选没有 GPS 轨迹'
+                : 'No GPS route available'}
           </div>
         )}
       </div>

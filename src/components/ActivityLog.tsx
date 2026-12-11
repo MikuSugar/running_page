@@ -18,13 +18,6 @@ const PAGE_SIZE = 16;
 
 type DistanceFilter = 'all' | '10' | '20' | '40';
 
-function typeIcon(type: string): string {
-  const icons: Record<string, string> = {
-    Run: '🏃',
-  };
-  return icons[type] ?? '📌';
-}
-
 export function ActivityLog({
   activities,
   years,
@@ -216,7 +209,10 @@ export function ActivityLog({
                   {a.start_date_local.slice(0, 16).replace('T', ' ')}
                 </td>
                 <td className="py-3">
-                  <span className="text-[var(--color-muted)]">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[var(--color-muted)]">
+                    <span aria-hidden="true">
+                      {a.type === 'Run' || isTreadmillRun(a) ? '🏃' : '📌'}
+                    </span>
                     {isTreadmillRun(a) ? (
                       <span className="inline-flex rounded-full bg-[var(--color-all)]/10 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-[var(--color-all)]">
                         {t('treadmill')}
@@ -224,7 +220,7 @@ export function ActivityLog({
                     ) : a.type === 'Run' ? (
                       t('outdoorRun')
                     ) : (
-                      `${typeIcon(a.type)} ${a.type}`
+                      a.type
                     )}
                   </span>
                 </td>

@@ -234,6 +234,22 @@ body {
 .dashboard .activity-log-card {
   container-type: inline-size;
 }
+.dashboard .heatmap-card {
+  --heatmap-peek-width: clamp(8.75rem, 24vw, 11rem);
+  --heatmap-peek-top: 0.375rem;
+  /* The paws start just below this line in the illustration. */
+  --heatmap-card-edge: calc(
+    var(--heatmap-peek-top) + var(--heatmap-peek-width) * 0.36
+  );
+  padding-top: calc(var(--heatmap-card-edge) + 1.25rem);
+}
+.dashboard .heatmap-card-surface {
+  top: var(--heatmap-card-edge);
+}
+.dashboard .heatmap-peek {
+  top: var(--heatmap-peek-top);
+  width: var(--heatmap-peek-width);
+}
 .heatmap-scroll-hint,
 .table-scroll-hint {
   display: none;

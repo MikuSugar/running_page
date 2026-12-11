@@ -1,4 +1,5 @@
 import { memo, useMemo, useRef, useState } from 'react';
+import heatmapPeek from '@assets/miku/heatmap-peek.webp';
 import { exportCard } from '../utils/exportCard';
 import type { Locale } from '../core/i18n';
 import {
@@ -214,6 +215,7 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
     Math.min(MAX_VISIBLE_YEARS - 1, allYears.length - 1)
   );
   const captureRef = useRef<HTMLDivElement>(null);
+  const gridScrollRef = useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState('');
   const [exportUrl, setExportUrl] = useState('');
@@ -291,12 +293,7 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
     WaterSport: '#06b6d4',
   };
 
-  const heatmapTitle =
-    filter === 'Run'
-      ? locale === 'zh'
-        ? '跑步热力图'
-        : 'Run Heatmap'
-      : t('heatmapTitle');
+  const heatmapTitle = t(filter === 'Run' ? 'runHeatmapTitle' : 'heatmapTitle');
 
   const handleSelectYear = (yr: number | 'all') => {
     setExportUrl('');
@@ -318,12 +315,16 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
   };
 
   const handleExport = async () => {
-    if (!captureRef.current || exporting) return;
+    if (!captureRef.current || !gridScrollRef.current || exporting) return;
     setExporting(true);
     setExportMessage('');
     try {
       setExportUrl(
-        await exportCard(captureRef.current, `heatmap-${selectedYear}.png`)
+        await exportCard(
+          captureRef.current,
+          `heatmap-${selectedYear}.png`,
+          gridScrollRef.current
+        )
       );
       setExportMessage(locale === 'zh' ? '图片已生成' : 'Image ready');
     } catch (err) {
@@ -350,8 +351,20 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
       ref={captureRef}
       role="region"
       aria-label={heatmapTitle}
-      className="heatmap-card overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-5"
+      className="heatmap-card relative isolate p-5"
     >
+      <div
+        aria-hidden="true"
+        className="heatmap-card-surface pointer-events-none absolute inset-x-0 bottom-0 -z-10 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)]"
+      />
+      <img
+        src={heatmapPeek}
+        width={450}
+        height={196}
+        alt=""
+        draggable={false}
+        className="heatmap-peek pointer-events-none absolute left-5"
+      />
       <style>{`
         @keyframes fadeSlideIn {
           from { opacity: 0; transform: translateY(8px); }
@@ -511,9 +524,10 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
       </p>
       {/* Year grid(s) */}
       <div
-        className={
+        ref={gridScrollRef}
+        className={`overflow-x-auto ${
           selectedYear === 'all' ? 'heatmap-all-years space-y-8' : 'space-y-6'
-        }
+        }`}
         key={String(selectedYear)}
       >
         {yearData.map(({ year: yr, grid, max, monthPositions, stats }, idx) => (

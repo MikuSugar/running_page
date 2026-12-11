@@ -1,23 +1,31 @@
 /** Capture the full card, and restore live layout even if rendering fails. */
-export async function exportCard(element: HTMLElement, filename: string) {
+export async function exportCard(
+  element: HTMLElement,
+  filename: string,
+  scrollContainer = element
+) {
   const { toPng } = await import('html-to-image');
   const previous = {
     overflow: element.style.overflow,
     width: element.style.width,
     maxWidth: element.style.maxWidth,
-    scrollLeft: element.scrollLeft,
+    scrollLeft: scrollContainer.scrollLeft,
   };
   const computed = getComputedStyle(element);
+  const cardWidth = element.getBoundingClientRect().width;
   const width = Math.ceil(
-    Math.max(
-      element.getBoundingClientRect().width,
-      element.scrollWidth + parseFloat(computed.paddingRight) + 2
-    )
+    scrollContainer === element
+      ? Math.max(
+          cardWidth,
+          element.scrollWidth + parseFloat(computed.paddingRight) + 2
+        )
+      : cardWidth + scrollContainer.scrollWidth - scrollContainer.clientWidth
   );
   element.classList.add('exporting');
   element.style.overflow = 'visible';
   element.style.maxWidth = 'none';
   element.style.width = `${width}px`;
+  scrollContainer.scrollLeft = 0;
   try {
     await document.fonts.ready;
     await new Promise(requestAnimationFrame);
@@ -42,6 +50,6 @@ export async function exportCard(element: HTMLElement, filename: string) {
     element.style.overflow = previous.overflow;
     element.style.width = previous.width;
     element.style.maxWidth = previous.maxWidth;
-    element.scrollLeft = previous.scrollLeft;
+    scrollContainer.scrollLeft = previous.scrollLeft;
   }
 }

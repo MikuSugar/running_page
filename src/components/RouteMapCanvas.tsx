@@ -10,6 +10,7 @@ import {
 } from '../core/routeFallback';
 import { MAPBOX_TOKEN } from '../config';
 import { useLocale } from '../hooks/useLocale';
+import { localizeCartoLabels } from './cartoLabels';
 import './RouteMap.css';
 
 export interface RouteMapProps {
@@ -231,6 +232,11 @@ export function RouteMapCanvas({
     map.setStyle(style, {
       diff: false,
       localIdeographFontFamily: 'sans-serif',
+      transformStyle:
+        provider === 'carto'
+          ? (_previousStyle, nextStyle) =>
+              localizeCartoLabels(nextStyle, locale)
+          : undefined,
     });
     const timer = window.setTimeout(() => {
       if (!map.isStyleLoaded()) setStatus('error');
@@ -241,7 +247,7 @@ export function RouteMapCanvas({
       map.off('idle', onIdle);
       map.off('styledataloading', onLoading);
     };
-  }, [style, provider, retry, zh]);
+  }, [style, provider, retry, locale]);
 
   useEffect(() => {
     const map = mapRef.current;

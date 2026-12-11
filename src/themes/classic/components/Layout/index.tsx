@@ -4,13 +4,11 @@ import Header from '../Header';
 import getSiteMetadata from '@core/hooks/useSiteMetadata';
 
 const Layout = ({ children }: React.PropsWithChildren) => {
-  const { siteTitle, description } = getSiteMetadata();
+  const { description } = getSiteMetadata();
 
   return (
     <>
       <Helmet>
-        <html lang="en" />
-        <title>{siteTitle}</title>
         <meta name="description" content={description} />
         <meta name="keywords" content="running" />
         <meta

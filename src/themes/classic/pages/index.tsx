@@ -17,6 +17,7 @@ import SVGStat from '../components/SVGStat';
 import YearsStat from '../components/YearsStat';
 import useActivities from '../hooks/useActivities';
 import getSiteMetadata from '@core/hooks/useSiteMetadata';
+import { useLocale } from '@core/hooks/useLocale';
 import { useInterval } from '@core/hooks/useInterval';
 import { IS_CHINESE } from '../utils/const';
 import {
@@ -83,7 +84,8 @@ const useRunHashId = () =>
   useSyncExternalStore(subscribeToRunHash, getRunIdFromHash, () => null);
 
 const Index = () => {
-  const { siteTitle, siteUrl } = getSiteMetadata();
+  const { siteUrl } = getSiteMetadata();
+  const { t } = useLocale();
   const { activities, thisYear } = useActivities();
   const { theme } = useTheme();
   const [year, setYear] = useState(thisYear);
@@ -425,11 +427,11 @@ const Index = () => {
   return (
     <Layout>
       <Helmet>
-        <html lang="en" data-theme={theme} />
+        <html data-theme={theme} />
       </Helmet>
       <div className="w-full lg:w-1/3">
         <h1 className="my-12 mt-6 text-5xl font-extrabold italic">
-          <a href={siteUrl}>{siteTitle}</a>
+          <a href={siteUrl}>{t('siteTitle')}</a>
         </h1>
         {(viewState.zoom ?? 0) <= 3 && IS_CHINESE ? (
           <LocationStat

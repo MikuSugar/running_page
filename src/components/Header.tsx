@@ -38,7 +38,7 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
             height={38}
             className="rounded-full"
           />
-          {siteMetadata.siteTitle}
+          {t('siteTitle')}
         </button>
 
         {/* Right nav */}

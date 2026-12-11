@@ -2,6 +2,7 @@ export type Locale = 'zh' | 'en';
 
 export const messages: Record<Locale, Record<string, string>> = {
   zh: {
+    siteTitle: 'MikuSugar 运动日记',
     totalDistance: '总距离',
     yearlyStats: '年度统计',
     monthlyStats: '月度统计',
@@ -43,6 +44,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     pages: '页',
   },
   en: {
+    siteTitle: 'MikuSugar in Motion',
     totalDistance: 'Total Distance',
     yearlyStats: 'Annual totals',
     monthlyStats: 'Monthly totals',

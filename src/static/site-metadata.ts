@@ -1,7 +1,6 @@
 import logo from '@assets/miku/logo.webp';
 
 interface ISiteMetadataResult {
-  siteTitle: string;
   siteUrl: string;
   description: string;
   logo: string;
@@ -14,10 +13,9 @@ interface ISiteMetadataResult {
 const basePath = import.meta.env.BASE_URL;
 
 const data: ISiteMetadataResult = {
-  siteTitle: 'MikuSugar Running',
   siteUrl: 'https://mikusugar.me/running_page/',
   logo,
-  description: 'MikuSugar 的个人跑步主页',
+  description: 'MikuSugar 的个人运动日记',
   navLinks: [
     {
       name: 'Summary',

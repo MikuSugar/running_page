@@ -77,7 +77,8 @@ export const ProfileCard = memo(function ProfileCard({
             new Date(a.start_date_local).getTime()
         )[0]
       : null;
-  const latestSport = latest && sports[sportTypeForActivity(latest)];
+  const latestSportType = latest && sportTypeForActivity(latest);
+  const latestSport = latestSportType && sports[latestSportType];
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -241,8 +242,23 @@ export const ProfileCard = memo(function ProfileCard({
             {activityDisplayName(latest, locale)}
             <span className="font-normal text-[var(--color-muted)]">
               {' '}
-              · {formatDistance(latest.distance)} km ·{' '}
-              {formatDate(latest.start_date_local)}
+              {latestSportType !== 'Training' && (
+                <>
+                  <span className="whitespace-nowrap">
+                    · {formatDistance(latest.distance)} km
+                  </span>{' '}
+                </>
+              )}
+              <span className="whitespace-nowrap">
+                ·{' '}
+                {latest.calories == null
+                  ? '—'
+                  : latest.calories.toLocaleString(locale, {
+                      maximumFractionDigits: 0,
+                    })}{' '}
+                {locale === 'zh' ? '千卡' : 'kcal'}
+              </span>{' '}
+              · {formatDate(latest.start_date_local)}
             </span>
           </p>
         </div>

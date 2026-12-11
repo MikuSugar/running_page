@@ -24,9 +24,10 @@ MAPBOX_URL = "https://api.mapbox.com/styles/v1/mapbox/streets-v12/static"
 AI_URL = "https://opencode.ai/inference/go/openai/v1/chat/completions"
 MODEL = "deepseek-v4.1-flash"
 PROMPT = (
-    "图中玫红线是一次户外跑步的完整轨迹。结合地图判断是否有明显GPS漂移，"
-    "例如连续偏入开阔水面且没有可见的桥或道路支撑，严重到应从总览隐藏整条轨迹。"
-    "正常过桥、贴岸的小误差、图面不足以判断均为false。"
+    "图中玫红线是一次运动的 GPS 轨迹。结合运动类型和地图判断是否有明显 GPS 漂移，"
+    "严重到应从总览隐藏整条轨迹。陆上运动持续偏入开阔水面且没有可见的桥或道路支撑，"
+    "可能是漂移。水上运动的轨迹经过水面属于正常情况。"
+    "正常过桥、贴岸的小误差、仅离开已标注道路或图面不足以判断时均为false。"
     "只返回JSON对象，唯一字段abnormal为布尔值。"
 )
 
@@ -70,19 +71,27 @@ def route_verdict(activity, reviews):
     if not has_route(activity):
         return None
     review = reviews.get(str(activity["run_id"]))
-    if review and review["route"] == route_fingerprint(activity):
+    if (
+        review
+        and review.get("type", "Run") == activity["type"]
+        and review["route"] == route_fingerprint(activity)
+    ):
         return review["abnormal"]
     return None
 
 
 def apply_route_review(activity, reviews):
-    if activity["type"] == "Run" and route_verdict(activity, reviews) is True:
+    if route_verdict(activity, reviews) is True:
         activity["abnormal"] = True
     return activity
 
 
 def save_verdict(activity, reviews, verdict):
-    reviews[str(activity["run_id"])] = {"route": route_fingerprint(activity), "abnormal": verdict}
+    reviews[str(activity["run_id"])] = {
+        "type": activity["type"],
+        "route": route_fingerprint(activity),
+        "abnormal": verdict,
+    }
 
 
 def mercator_y(latitude):
@@ -151,7 +160,7 @@ def render_route(activity, mapbox_token):
     return output.getvalue()
 
 
-def judge_image(image, api_key):
+def judge_image(image, api_key, activity_type):
     image_url = "data:image/png;base64," + base64.b64encode(image).decode()
     response = requests.post(
         AI_URL,
@@ -163,7 +172,7 @@ def judge_image(image, api_key):
         json={
             "model": MODEL,
             "messages": [{"role": "user", "content": [
-                {"type": "text", "text": PROMPT},
+                {"type": "text", "text": f"运动类型：{activity_type}。{PROMPT}"},
                 {"type": "image_url", "image_url": {"url": image_url}},
             ]}],
             "temperature": 0,
@@ -193,10 +202,10 @@ def review_pending():
     activities = read_json(JSON_FILE)
     reviews = load_reviews()
     pending = [activity for activity in activities
-               if activity["type"] == "Run" and activity.get("abnormal") is False
+               if activity.get("abnormal") is False
                and has_route(activity) and route_verdict(activity, reviews) is None]
     if not pending:
-        print("No outdoor tracks awaiting AI review.")
+        print("No GPS routes awaiting AI review.")
         return {"pending": 0, "issues": {}}
     api_key = os.getenv("OC_GO_AI_GITHUB_KEY")
     mapbox_token = os.getenv("MAPBOX_STATIC_TOKEN")
@@ -210,19 +219,19 @@ def review_pending():
     issues = Counter()
     for activity in reversed(pending):
         try:
-            verdict = judge_image(render_route(activity, mapbox_token), api_key)
+            verdict = judge_image(render_route(activity, mapbox_token), api_key, activity["type"])
         except ReviewError as error:
-            print(f"::warning::AI review pending for run {activity['run_id']}: {error}")
+            print(f"::warning::AI review pending for activity {activity['run_id']}: {error}")
             issues[error.alert_reason()] += 1
             if error.status in {401, 402, 403, 429}:
                 break
             continue
         except requests.RequestException as error:
-            print(f"::warning::AI review pending for run {activity['run_id']}: {type(error).__name__}")
+            print(f"::warning::AI review pending for activity {activity['run_id']}: {type(error).__name__}")
             issues["复核请求超时" if isinstance(error, requests.Timeout) else "复核网络请求失败"] += 1
             continue
         except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
-            print(f"::warning::AI review pending for run {activity['run_id']}: {type(error).__name__}")
+            print(f"::warning::AI review pending for activity {activity['run_id']}: {type(error).__name__}")
             issues["轨迹、地图或 AI 返回的数据格式异常"] += 1
             continue
         save_verdict(activity, reviews, verdict)

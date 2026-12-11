@@ -313,7 +313,7 @@ jobs:
         run: |
           python run_page/db_updater.py
 
-      - name: Review outdoor GPS routes
+      - name: Review GPS routes
         id: route_review
         if: env.RUN_TYPE != 'pass' && !inputs.hae_drive_preview
         continue-on-error: true

@@ -57,7 +57,7 @@ def route_status(activity, reviews):
         return "无可绘制轨迹"
     if activity.get("abnormal"):
         return "异常"
-    if activity["type"] == "Run" and route_verdict(activity, reviews) is None:
+    if route_verdict(activity, reviews) is None:
         return "尚未完成 AI 复核（算法未判异常）"
     return "未发现异常"
 

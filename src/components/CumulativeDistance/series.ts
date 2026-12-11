@@ -1,16 +1,10 @@
-import { isTreadmillRun } from '@/core/routeFallback';
+import { sportTypeForActivity } from '@/core/sports';
 import type { Activity } from '@/types';
 
 type ActivityDistance = Pick<
   Activity,
   'type' | 'subtype' | 'start_date_local' | 'distance'
 >;
-
-export const distanceActivityType = (activity: ActivityDistance): string => {
-  if (isTreadmillRun(activity)) return 'Run';
-  if (activity.type === 'Hiking') return 'Hike';
-  return activity.type;
-};
 
 const monthStart = (time: number, offset = 0) => {
   const date = new Date(time);
@@ -27,7 +21,7 @@ export const distanceSeries = (
   const yearEnd = year ? monthStart(yearStart, 12) : Infinity;
   const metersByDay = new Map<number, number>();
   for (const activity of activities) {
-    if (type !== 'all' && distanceActivityType(activity) !== type) continue;
+    if (type !== 'all' && sportTypeForActivity(activity) !== type) continue;
     const { start_date_local, distance } = activity;
     const day = Date.parse(start_date_local?.slice(0, 10));
     if (

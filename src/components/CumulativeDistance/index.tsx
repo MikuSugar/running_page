@@ -1,17 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { useLocale } from '@/hooks/useLocale';
+import { sports, sportTypeForActivity } from '@/core/sports';
 import { drawDistance, plotPosition } from './plot';
 import type { Series } from './plot';
-import { distanceActivityType, distanceSeries } from './series';
+import { distanceSeries } from './series';
 import styles from './style.module.css';
-
-const sportNames: Record<string, { zh: string; en: string }> = {
-  Run: { zh: '跑步', en: 'Running' },
-  Ride: { zh: '骑行', en: 'Cycling' },
-  Walk: { zh: '步行', en: 'Walking' },
-  Hike: { zh: '徒步', en: 'Hiking' },
-};
 
 const formatMonth = (time: number) => new Date(time).toISOString().slice(0, 7);
 const formatDay = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -204,14 +198,14 @@ const CumulativeDistance = ({
   const titleId = useId();
   const [type, setType] = useState('Run');
   const options = useMemo(
-    () => [...new Set(['Run', ...activities.map(distanceActivityType)])],
+    () => [...new Set(['Run', ...activities.map(sportTypeForActivity)])],
     [activities]
   );
   const series = useMemo(
     () => distanceSeries(activities, year, type),
     [activities, year, type]
   );
-  const sportName = sportNames[type]?.[locale] ?? type;
+  const sportName = sports[type]?.[locale] ?? type;
   const title = zh
     ? `${year ? `${year} 年` : ''}累计${type === 'all' ? '运动' : sportName}距离`
     : `Cumulative ${type === 'all' ? 'activity' : sportName.toLowerCase()} distance${year ? ` in ${year}` : ''}`;
@@ -244,7 +238,7 @@ const CumulativeDistance = ({
           >
             {options.map((option) => (
               <option key={option} value={option}>
-                {sportNames[option]?.[locale] ?? option}
+                {sports[option]?.[locale] ?? option}
               </option>
             ))}
             <option value="all">{zh ? '全部运动' : 'All activities'}</option>

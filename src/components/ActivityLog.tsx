@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { isTreadmillRun } from '../core/routeFallback';
+import { sports, sportTypeForActivity } from '../core/sports';
 import type { Activity, SportFilter } from '../types';
 import { formatDuration, formatPace } from '../hooks/useActivities';
 import { useLocale } from '../hooks/useLocale';
@@ -69,7 +70,23 @@ export function ActivityLog({
   }
 
   const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
-  const pageData = sorted.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const pageData = sorted
+    .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+    .map((activity) => {
+      const sport = sports[sportTypeForActivity(activity)];
+      const label = isTreadmillRun(activity)
+        ? t('treadmill')
+        : activity.type === 'Run'
+          ? t('outdoorRun')
+          : (sport?.[locale] ?? activity.type);
+      const name =
+        locale === 'zh' &&
+        sport &&
+        activity.name === `${activity.type} from keep`
+          ? `Keep ${label}`
+          : activity.name || label;
+      return { activity, label, name, icon: sport?.icon ?? '📌' };
+    });
 
   return (
     <div
@@ -181,7 +198,7 @@ export function ActivityLog({
                 </td>
               </tr>
             )}
-            {pageData.map((a) => (
+            {pageData.map(({ activity: a, label, name, icon }) => (
               <tr
                 key={a.run_id}
                 tabIndex={onSelectActivity ? 0 : undefined}
@@ -210,21 +227,11 @@ export function ActivityLog({
                 </td>
                 <td className="py-3">
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[var(--color-muted)]">
-                    <span aria-hidden="true">
-                      {a.type === 'Run' || isTreadmillRun(a) ? '🏃' : '📌'}
-                    </span>
-                    {isTreadmillRun(a) ? (
-                      <span className="inline-flex rounded-full bg-[var(--color-all)]/10 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-[var(--color-all)]">
-                        {t('treadmill')}
-                      </span>
-                    ) : a.type === 'Run' ? (
-                      t('outdoorRun')
-                    ) : (
-                      a.type
-                    )}
+                    <span aria-hidden="true">{icon}</span>
+                    {label}
                   </span>
                 </td>
-                <td className="py-3">{a.name || t('run')}</td>
+                <td className="py-3">{name}</td>
                 <td className="py-3 font-mono font-medium">
                   {(a.distance / 1000).toFixed(1)}
                   <span className="ml-1 text-xs font-normal text-[var(--color-muted)]">

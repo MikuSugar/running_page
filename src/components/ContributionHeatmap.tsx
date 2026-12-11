@@ -1,6 +1,7 @@
 import { memo, useMemo, useRef, useState } from 'react';
 import { exportCard } from '../utils/exportCard';
-import { isTreadmillRun } from '../core/routeFallback';
+import type { Locale } from '../core/i18n';
+import { sports, sportTypeForActivity } from '../core/sports';
 import type { Activity, SportFilter } from '../types';
 import {
   getAvailableYears,
@@ -22,22 +23,23 @@ interface HeatmapProps {
   onSelectActivity?: (a: Activity | null) => void;
 }
 
-type DisplayType = 'Run' | 'Ride' | 'Hike' | 'Training';
-
-function toDisplayType(activity: Activity): DisplayType {
-  const { type } = activity;
-  if (type === 'Run' || isTreadmillRun(activity)) return 'Run';
-  if (type === 'Ride') return 'Ride';
-  if (type === 'Hike') return 'Hike';
-  return 'Training';
-}
-
-const TYPE_PALETTES: Record<DisplayType, string[]> = {
+const TYPE_PALETTES = {
   Run: ['#fce2ef', '#f49bc9', '#db4d9b', '#b51e73'],
   Ride: ['#bfdbfe', '#60a5fa', '#3b82f6', '#2563eb'],
-  Hike: ['#bbf7d0', '#4ade80', '#22c55e', '#16a34a'],
+  Walk: ['#ffe8bb', '#f7c574', '#e58c29', '#a75a14'],
+  Hike: ['#a5dfcb', '#68c2a3', '#299e7b', '#0f6b55'],
   Training: ['#fce7f3', '#f9a8d4', '#ec4899', '#db2777'],
 };
+
+type DisplayType = keyof typeof TYPE_PALETTES;
+const displayTypes = Object.keys(TYPE_PALETTES) as DisplayType[];
+
+function toDisplayType(activity: Activity): DisplayType {
+  const type = sportTypeForActivity(activity);
+  return Object.hasOwn(TYPE_PALETTES, type)
+    ? (type as DisplayType)
+    : 'Training';
+}
 
 // Color for single-filter modes (intensity by global max)
 function getColor(distance: number, max: number, filter: SportFilter): string {
@@ -62,19 +64,15 @@ function getColorAll(typeRatio: number, displayType: DisplayType): string {
   return palette[level - 1] ?? palette[0];
 }
 
-function typeLabel(type: string, locale: string): string {
-  const map: Record<string, { zh: string; en: string }> = {
-    Run: { zh: '跑步', en: 'Run' },
-    VirtualRun: { zh: '跑步机', en: 'Treadmill' },
-    Ride: { zh: '骑行', en: 'Ride' },
-    Hike: { zh: '徒步', en: 'Hike' },
+function typeLabel(type: string, locale: Locale): string {
+  const map: Record<string, Record<Locale, string>> = {
     Training: { zh: '训练', en: 'Training' },
     WeightTraining: { zh: '力量训练', en: 'Weight Training' },
     Workout: { zh: '综合训练', en: 'Workout' },
     StairStepper: { zh: '楼梯机', en: 'Stair Stepper' },
     WaterSport: { zh: '水上运动', en: 'Water Sport' },
   };
-  return map[type]?.[locale as 'zh' | 'en'] ?? type;
+  return sports[type]?.[locale] ?? map[type]?.[locale] ?? type;
 }
 
 // Dominant display type for a day (by distance; Training is fallback)
@@ -130,6 +128,7 @@ function buildYearGrid(
   const typeMaxMap: Record<DisplayType, number> = {
     Run: 1,
     Ride: 1,
+    Walk: 1,
     Hike: 1,
     Training: 1,
   };
@@ -272,9 +271,7 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
         )
         .map(toDisplayType)
     );
-    return (['Run', 'Ride', 'Hike', 'Training'] as const).filter((t) =>
-      types.has(t)
-    );
+    return displayTypes.filter((type) => types.has(type));
   }, [activities, selectedYear, isAll]);
 
   // Gym: monthly session breakdown

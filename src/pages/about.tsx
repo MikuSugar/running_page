@@ -1,7 +1,3 @@
-import { Link } from 'react-router-dom';
-import Layout from '@/components/Layout';
-import styles from './index.module.css';
-
 const customizations = [
   {
     title: '初音晨跑主题',
@@ -25,11 +21,8 @@ const customizations = [
 
 const About = () => {
   return (
-    <Layout bodyClassName={styles.daybreak}>
-      <article className="mx-auto w-full max-w-3xl py-4 lg:my-8">
-        <p className="mb-3 text-sm uppercase tracking-[0.3em] text-[#288c71]">
-          About
-        </p>
+    <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 lg:py-14">
+      <article>
         <h1 className="mb-6 text-4xl font-extrabold italic lg:text-5xl">
           关于本站
         </h1>
@@ -40,7 +33,12 @@ const About = () => {
         </p>
         <p className="mb-10 text-lg leading-8">
           本站基于开源项目{' '}
-          <strong className="font-semibold">yihong0618/running_page</strong>{' '}
+          <a
+            className="font-semibold text-[var(--color-all)] underline underline-offset-4"
+            href="https://github.com/yihong0618/running_page"
+          >
+            yihong0618/running_page
+          </a>{' '}
           改造而来。这个项目（MIT 协议）可以把 Nike、Strava、Garmin、Keep
           等平台的运动记录整理成可自托管的个人跑步主页，感谢原作者和社区的开源工作。
         </p>
@@ -51,10 +49,10 @@ const About = () => {
             {customizations.map((item) => (
               <li
                 key={item.title}
-                className="rounded-2xl bg-white/50 p-5 ring-1 ring-emerald-900/10"
+                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-5"
               >
                 <h3 className="mb-2 font-bold">{item.title}</h3>
-                <p className="text-sm leading-6 text-[#47665d]">
+                <p className="text-sm leading-6 text-[var(--color-muted)]">
                   {item.description}
                 </p>
               </li>
@@ -70,15 +68,8 @@ const About = () => {
             }
           </p>
         </section>
-
-        <Link
-          to="/"
-          className="inline-block font-medium text-[#0a6a55] underline underline-offset-4"
-        >
-          ← 返回跑步主页
-        </Link>
       </article>
-    </Layout>
+    </main>
   );
 };
 

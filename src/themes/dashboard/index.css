@@ -1,0 +1,181 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-bg: #edf6f3;
+  --color-card: #fbfefc;
+  --color-border: #c9ded6;
+  --color-text: #173e35;
+  --color-muted: #48685f;
+  --color-run: #b51e73;
+  --color-run-long: #941052;
+  --color-on-accent: #fbfefc;
+  --color-all: #0a6a55;
+  --color-accent: var(--color-all);
+}
+
+.dark {
+  --color-run: #f485b8;
+  --color-run-long: #f9b0d2;
+  --color-all: #73dec2;
+  --color-on-accent: #102925;
+  --color-bg: #102925;
+  --color-card: #163530;
+  --color-border: #31514a;
+  --color-text: #e0f5ee;
+  --color-muted: #a6c6bc;
+}
+
+[data-filter='all'] {
+  --color-accent: var(--color-all);
+}
+[data-filter='Run'] {
+  --color-accent: var(--color-run);
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.dashboard {
+  --running-chart-surface: var(--color-card);
+  --running-chart-border: var(--color-border);
+  --running-chart-grid: var(--color-border);
+  --running-chart-line: var(--color-all);
+  --running-chart-fill: color-mix(in srgb, var(--color-all) 28%, transparent);
+  --running-chart-fill-end: transparent;
+  --running-chart-accent: var(--color-run);
+}
+
+.miku-header {
+  background: var(--color-bg);
+  isolation: isolate;
+}
+
+.miku-header::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      var(--color-bg) 18%,
+      transparent 43% 58%,
+      var(--color-bg) 77%
+    ),
+    url('../../../assets/miku/daybreak-masthead.webp') center 49% / auto 130px
+      no-repeat;
+}
+
+.dark .miku-header::before {
+  opacity: 0.55;
+}
+
+@media (max-width: 639px) {
+  .miku-header::before {
+    background:
+      linear-gradient(90deg, var(--color-bg) 36%, transparent 84%),
+      linear-gradient(0deg, var(--color-bg), transparent 70%),
+      url('../../../assets/miku/daybreak-masthead.webp') right 48% / auto 96px
+        no-repeat;
+  }
+}
+
+/* Keep dashboard controls usable without changing the classic theme. */
+.dashboard button {
+  cursor: pointer;
+}
+.dashboard button:disabled {
+  cursor: default;
+}
+.dashboard button:not(.heatmap-day):not(.calendar-day):not(.track-thumb) {
+  min-height: 32px;
+}
+.dashboard button:focus-visible,
+.dashboard [tabindex]:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.dashboard .track-thumb:focus-visible {
+  /* .track-cell uses content-visibility (paint containment), so draw inside,
+     leaving a 1px gap inside the 2px inset selection ring. */
+  outline-offset: -5px;
+}
+.dashboard svg .province-path:focus {
+  /* Outlines on SVG shapes render as a clipped bounding box; highlight the shape. */
+  outline: none;
+}
+.dashboard svg .province-path:focus-visible {
+  stroke: var(--color-text);
+  stroke-width: 1;
+}
+.dashboard th,
+.dashboard td {
+  padding-right: 12px;
+}
+.dashboard button {
+  touch-action: manipulation;
+}
+.dashboard header button {
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard *,
+  .dashboard *::before,
+  .dashboard *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.dashboard .exporting *,
+.dashboard .exporting *::before,
+.dashboard .exporting *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.dashboard .exporting .track-thumb svg {
+  opacity: 1;
+}
+
+.dashboard .exporting button {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.dashboard .heatmap-card,
+.dashboard .activity-log-card {
+  container-type: inline-size;
+}
+.heatmap-scroll-hint,
+.table-scroll-hint {
+  display: none;
+}
+@container (max-width: 840px) {
+  .heatmap-scroll-hint {
+    display: block;
+  }
+}
+@container (max-width: 640px) {
+  .table-scroll-hint {
+    display: block;
+  }
+}
+.dashboard button:not(.heatmap-day):not(.calendar-day):not(.track-thumb) {
+  min-width: 32px;
+}
+
+/* Skip offscreen SVG paint/layout, but include every route in image exports. */
+.dashboard .track-cell {
+  content-visibility: auto;
+  contain-intrinsic-size: 80px 80px;
+}
+.dashboard .exporting .track-cell {
+  content-visibility: visible;
+}

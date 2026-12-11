@@ -15,9 +15,7 @@ ABNORMAL_TELEPORT_METERS = 1000.0
 def _segment_ranges(points, steps):
     sorted_steps = sorted(steps)
     median_step = sorted_steps[len(sorted_steps) // 2]
-    gap_threshold = max(
-        GAP_SPLIT_MIN_METERS, GAP_SPLIT_STEP_FACTOR * median_step
-    )
+    gap_threshold = max(GAP_SPLIT_MIN_METERS, GAP_SPLIT_STEP_FACTOR * median_step)
 
     segments = []
     start = 0
@@ -45,7 +43,16 @@ def add_path_info(activity):
     except Exception:
         points = []
 
-    if len(points) < 2 or distance <= 0:
+    if (
+        len(points) < 2
+        or distance <= 0
+        or activity.get("type") == "VirtualRun"
+        or (
+            activity.get("type") == "Run"
+            and activity.get("subtype") in {"indoor", "treadmill"}
+        )
+        or any(not (-90 <= lat <= 90 and -180 <= lon <= 180) for lat, lon in points)
+    ):
         activity["segments"] = []
         activity["abnormal"] = False
         return activity
@@ -56,9 +63,7 @@ def add_path_info(activity):
     ]
     segments = _segment_ranges(points, steps)
     raw_length = sum(steps)
-    drawn_length = sum(
-        sum(steps[start:end]) for start, end in segments if end > start
-    )
+    drawn_length = sum(sum(steps[start:end]) for start, end in segments if end > start)
     max_step = max(steps)
     activity["segments"] = segments
     activity["abnormal"] = (

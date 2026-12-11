@@ -6,7 +6,7 @@
   --distance-surface: var(--running-chart-surface, #222);
   --distance-border: var(--running-chart-border, #42442e);
   --distance-grid: var(--running-chart-grid, #51513a);
-  --distance-muted: var(--muted, #c5c5a6);
+  --distance-muted: var(--color-muted, #c5c5a6);
 
   margin-top: 1rem;
   padding: clamp(0.875rem, 2.2vw, 1.5rem);

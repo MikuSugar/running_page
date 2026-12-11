@@ -1,17 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
-import { IS_CHINESE } from '@/utils/const';
+import { useLocale } from '@/hooks/useLocale';
 import { drawDistance, plotPosition } from './plot';
 import type { Series } from './plot';
 import { distanceSeries } from './series';
 import styles from './style.module.css';
 
-const locale = IS_CHINESE ? 'zh-CN' : 'en';
-const distanceFormat = new Intl.NumberFormat(locale, {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-const axisFormat = new Intl.NumberFormat(locale);
 const formatMonth = (time: number) => new Date(time).toISOString().slice(0, 7);
 const formatDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 
@@ -44,6 +38,13 @@ const DistanceChart = ({
   series: Series;
   title: string;
 }) => {
+  const { locale } = useLocale();
+  const IS_CHINESE = locale === 'zh';
+  const distanceFormat = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  const axisFormat = new Intl.NumberFormat(locale);
   const id = useId();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
@@ -212,9 +213,11 @@ const CumulativeDistance = ({
   year?: string;
 }) => {
   const series = useMemo(() => distanceSeries(runs, year), [runs, year]);
-  const title = IS_CHINESE
-    ? `${year ? `${year} 年` : ''}累计跑步距离`
-    : `Cumulative running distance${year ? ` in ${year}` : ''}`;
+  const { locale } = useLocale();
+  const title =
+    locale === 'zh'
+      ? `${year ? `${year} 年` : ''}累计跑步距离`
+      : `Cumulative running distance${year ? ` in ${year}` : ''}`;
 
   return series ? <DistanceChart series={series} title={title} /> : null;
 };

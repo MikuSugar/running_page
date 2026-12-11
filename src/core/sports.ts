@@ -14,6 +14,14 @@ export type SportCategory = keyof typeof sports;
 type ActivityType = Pick<Activity, 'type' | 'subtype'>;
 type NamedActivity = ActivityType & Pick<Activity, 'name'>;
 
+const keepTrainingNames: Record<string, Record<Locale, string>> = {
+  equipmentFunctionalTraining: {
+    zh: '功能性力量训练',
+    en: 'Functional Strength Training',
+  },
+  boxing: { zh: '拳击', en: 'Boxing' },
+};
+
 export function isTreadmillRun({ type, subtype }: ActivityType): boolean {
   return (
     type === 'VirtualRun' ||
@@ -61,7 +69,13 @@ export function activityDisplayName(
   locale: Locale,
   label = sports[sportTypeForActivity(activity)][locale]
 ): string {
-  return locale === 'zh' && activity.name === `${activity.type} from keep`
-    ? `Keep ${label}`
-    : activity.name || label;
+  if (activity.name === `${activity.type} from keep`) {
+    const trainingName =
+      activity.type === 'Training' && activity.subtype
+        ? keepTrainingNames[activity.subtype]?.[locale]
+        : undefined;
+    if (trainingName) return trainingName;
+    if (locale === 'zh') return `Keep ${label}`;
+  }
+  return activity.name || label;
 }

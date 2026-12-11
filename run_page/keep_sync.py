@@ -28,7 +28,8 @@ from generator import Generator
 
 from utils import adjust_time
 
-KEEP_SPORT_TYPES = ["running", "hiking", "cycling"]
+KEEP_SPORT_TYPES = ["running", "hiking", "cycling", "training"]
+KEEP_TRAINING_TYPES = {"equipmentFunctionalTraining", "boxing"}
 KEEP2STRAVA = {
     "outdoorWalking": "Walk",
     "indoorWalking": "Walk",
@@ -89,29 +90,41 @@ def get_to_download_runs_ids(session, headers, sport_type):
     last_date = 0
     result = []
 
-    while 1:
+    while True:
         r = session.get(
             RUN_DATA_API.format(sport_type=sport_type, last_date=last_date),
             headers=headers,
+            timeout=20,
         )
-        if r.ok:
-            run_logs = r.json()["data"]["records"]
-
-            for i in run_logs:
-                logs = [j["stats"] for j in i["logs"]]
-                result.extend(k["id"] for k in logs if not k["isDoubtful"])
-            last_date = r.json()["data"]["lastTimestamp"]
-            since_time = datetime.fromtimestamp(last_date // 1000, tz=UTC)
-            print(f"pares keep ids data since {since_time}")
-            time.sleep(1)  # spider rule
-            if not last_date:
-                break
-    return result
+        r.raise_for_status()
+        page = r.json()["data"]
+        for record in page["records"]:
+            for log in record["logs"]:
+                stats = log.get("stats")
+                if not stats or stats.get("isDoubtful"):
+                    continue
+                if (
+                    sport_type == "training"
+                    and stats.get("dataType") not in KEEP_TRAINING_TYPES
+                ):
+                    continue
+                result.append(stats["id"])
+        next_date = page["lastTimestamp"]
+        if not next_date:
+            return list(dict.fromkeys(result))
+        if next_date == last_date:
+            raise ValueError(f"Keep {sport_type} history returned the same page twice")
+        last_date = next_date
+        since_time = datetime.fromtimestamp(last_date // 1000, tz=UTC)
+        print(f"Reading Keep {sport_type} history before {since_time}")
+        time.sleep(1)
 
 
 def get_single_run_data(session, headers, run_id, sport_type):
     r = session.get(
-        RUN_LOG_API.format(sport_type=sport_type, run_id=run_id), headers=headers
+        RUN_LOG_API.format(sport_type=sport_type, run_id=run_id),
+        headers=headers,
+        timeout=20,
     )
     if r.ok:
         return r.json()
@@ -639,7 +652,8 @@ if __name__ == "__main__":
         dest="sync_types",
         nargs="+",
         default=KEEP_SPORT_TYPES,
-        help="sync sport types from keep, default is running, you can choose from running, hiking, cycling",
+        choices=KEEP_SPORT_TYPES,
+        help="Keep sport types to sync (defaults to all supported types)",
     )
     parser.add_argument(
         "--with-gpx",
@@ -660,10 +674,6 @@ if __name__ == "__main__":
         help="re-sync all keep records, not only new ones (repairs historical data)",
     )
     options = parser.parse_args()
-    for _tpye in options.sync_types:
-        assert (
-            _tpye in KEEP_SPORT_TYPES
-        ), f"{_tpye} are not supported type, please make sure that the type entered in the {KEEP_SPORT_TYPES}"
     run_keep_sync(
         options.phone_number,
         options.password,

@@ -36,6 +36,7 @@ def keep_activity(data_type, geodata=None):
     [
         ("indoorWalking", "Walk", "indoor"),
         ("stairClimbing", "StairStepper", "StairStepper"),
+        ("equipmentFunctionalTraining", "Training", "equipmentFunctionalTraining"),
         ("boxing", "Training", "boxing"),
     ],
 )
@@ -56,6 +57,45 @@ def test_imports_indoor_walking_and_training(
         expected_distance,
     )
     assert track.start_latlng is None
+
+
+def test_training_history_requests_only_the_supported_workouts(keep_sync, monkeypatch):
+    monkeypatch.setattr(keep_sync.time, "sleep", lambda _: None)
+
+    def result(id_, data_type, doubtful=False):
+        return {"stats": {"id": id_, "dataType": data_type, "isDoubtful": doubtful}}
+
+    first = [
+        result("strength", "equipmentFunctionalTraining"),
+        result("ignored", "equipmentFunctionalTraining", doubtful=True),
+        result("stretching", "trainingStretching"),
+        {"stats": None},
+    ]
+    second = [
+        result("strength", "equipmentFunctionalTraining"),
+        result("boxing", "boxing"),
+    ]
+    session = Mock()
+    session.get.side_effect = [
+        Mock(
+            json=lambda: {
+                "data": {"records": [{"logs": first}], "lastTimestamp": START}
+            }
+        ),
+        Mock(
+            json=lambda: {"data": {"records": [{"logs": second}], "lastTimestamp": 0}}
+        ),
+    ]
+
+    assert keep_sync.get_to_download_runs_ids(session, {}, "training") == [
+        "strength",
+        "boxing",
+    ]
+    assert (
+        session.get.call_args_list[1]
+        .args[0]
+        .endswith(f"type=training&lastDate={START}")
+    )
 
 
 @pytest.mark.parametrize(("point_span", "exported"), [(20_000, True), (180_000, False)])

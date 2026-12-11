@@ -6,19 +6,14 @@ import React, {
   useEffect,
   useMemo,
 } from 'react';
-import Map, {
-  Layer,
-  Source,
-  FullscreenControl,
-  NavigationControl,
-  MapRef,
-  MapInstance,
-} from 'react-map-gl/mapbox';
+import * as Mapbox from 'react-map-gl/mapbox';
+import type { MapInstance, MapRef } from 'react-map-gl/mapbox';
+import * as MapLibre from 'react-map-gl/maplibre';
+import { MAPBOX_TOKEN } from '@core/config';
 import useActivities from '../../hooks/useActivities';
 import {
   IS_CHINESE,
   ROAD_LABEL_DISPLAY,
-  MAPBOX_TOKEN,
   PROVINCE_FILL_COLOR,
   COUNTRY_FILL_COLOR,
   USE_DASH_LINE,
@@ -43,11 +38,16 @@ import RunMapButtons from './RunMapButtons';
 import styles from './style.module.css';
 import type { FeatureCollection } from 'geojson';
 import type { RPGeometry } from '../../static/run_countries';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import './mapbox.css';
 import LightsControl from './LightsControl';
 import { getMapThemeFromCurrentTheme, useTheme } from '../../hooks/useTheme';
 
 const KEEP_WHEN_LIGHTS_OFF = ['runs2', 'runs2-indoor', 'animated-run'];
+
+// Both bindings support the map components and methods used by Classic.
+const { Map, Layer, Source, FullscreenControl, NavigationControl, Marker } =
+  MAPBOX_TOKEN ? Mapbox : (MapLibre as unknown as typeof Mapbox);
 
 interface IRunMapProps {
   title: string;
@@ -89,14 +89,20 @@ const RunMap = ({
   const singleRunColor = getRuntimeSingleRunColor();
 
   // Generate map style based on current theme
-  const mapStyle = useMemo(
-    () => getMapStyle(MAP_TILE_VENDOR, currentMapTheme, MAP_TILE_ACCESS_TOKEN),
-    [currentMapTheme]
-  );
-
-  // Mapbox GL JS requires a token even when using other vendors
-  // Always use the MAPBOX_TOKEN from const.ts (user may have set their own token)
-  const mapboxAccessToken = MAPBOX_TOKEN;
+  const mapStyle = useMemo(() => {
+    const configuredStyle = getMapStyle(
+      MAP_TILE_VENDOR,
+      currentMapTheme,
+      MAP_TILE_ACCESS_TOKEN
+    );
+    return !MAPBOX_TOKEN && configuredStyle.startsWith('mapbox://')
+      ? getMapStyle(
+          'mapcn',
+          theme === 'dark' ? 'dark-matter' : 'osm-bright',
+          ''
+        )
+      : configuredStyle;
+  }, [currentMapTheme, theme]);
 
   /**
    * Toggle visibility of map layers based on lights setting
@@ -250,7 +256,7 @@ const RunMap = ({
     (ref: MapRef) => {
       if (ref !== null) {
         const map = ref.getMap();
-        if (map && IS_CHINESE) {
+        if (map && MAPBOX_TOKEN && IS_CHINESE) {
           map.addControl(new MapboxLanguage({ defaultLanguage: 'zh-Hans' }));
         }
         // all style resources have been downloaded
@@ -454,7 +460,7 @@ const RunMap = ({
       mapStyle={mapStyle}
       ref={mapRefCallback}
       cooperativeGestures={isTouchDevice()}
-      mapboxAccessToken={mapboxAccessToken}
+      {...(MAPBOX_TOKEN && { mapboxAccessToken: MAPBOX_TOKEN })}
     >
       {noRouteMessage && (
         <div
@@ -568,6 +574,7 @@ const RunMap = ({
       )}
       {isSingleRun && (
         <RunMarker
+          Marker={Marker}
           startLat={startLat}
           startLon={startLon}
           endLat={endLat}

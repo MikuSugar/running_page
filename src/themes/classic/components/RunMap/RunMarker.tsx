@@ -1,9 +1,10 @@
 import { ReactComponent as EndSvg } from '@assets/end.svg';
 import { ReactComponent as StartSvg } from '@assets/start.svg';
-import { Marker } from 'react-map-gl/mapbox';
+import type { Marker as MapMarker } from 'react-map-gl/mapbox';
 import styles from './style.module.css';
 
 interface IRunMarkerProperties {
+  Marker: typeof MapMarker;
   startLon: number;
   startLat: number;
   endLon: number;
@@ -11,6 +12,7 @@ interface IRunMarkerProperties {
 }
 
 const RunMarker = ({
+  Marker,
   startLon,
   startLat,
   endLon,

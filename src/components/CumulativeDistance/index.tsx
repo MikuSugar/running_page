@@ -3,8 +3,15 @@ import type { KeyboardEvent, MouseEvent } from 'react';
 import { useLocale } from '@/hooks/useLocale';
 import { drawDistance, plotPosition } from './plot';
 import type { Series } from './plot';
-import { distanceSeries } from './series';
+import { distanceActivityType, distanceSeries } from './series';
 import styles from './style.module.css';
+
+const sportNames: Record<string, { zh: string; en: string }> = {
+  Run: { zh: '跑步', en: 'Running' },
+  Ride: { zh: '骑行', en: 'Cycling' },
+  Walk: { zh: '步行', en: 'Walking' },
+  Hike: { zh: '徒步', en: 'Hiking' },
+};
 
 const formatMonth = (time: number) => new Date(time).toISOString().slice(0, 7);
 const formatDay = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -33,17 +40,15 @@ const timeTicks = (series: Series, width: number) => {
 
 const DistanceChart = ({
   series,
-  title,
+  titleId,
+  distanceFormat,
 }: {
   series: Series;
-  title: string;
+  titleId: string;
+  distanceFormat: Intl.NumberFormat;
 }) => {
   const { locale } = useLocale();
   const IS_CHINESE = locale === 'zh';
-  const distanceFormat = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
   const axisFormat = new Intl.NumberFormat(locale);
   const id = useId();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -55,7 +60,6 @@ const DistanceChart = ({
   const markerX = plotPosition(marker.time, series) * 100;
   const markerY = (1 - marker.km / series.ticks[0]) * 100;
   const activeDate = active && formatDay(active.time);
-  const latestDay = formatDay(series.latest.time);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -103,24 +107,7 @@ const DistanceChart = ({
   };
 
   return (
-    <section
-      id="cumulative-distance"
-      className={styles.card}
-      aria-labelledby={`${id}-title`}
-    >
-      <header className={styles.header}>
-        <h2 id={`${id}-title`} className={styles.title}>
-          {title}
-        </h2>
-        <div className={styles.summary}>
-          <p className={styles.total}>
-            {distanceFormat.format(series.latest.km)} <span>km</span>
-          </p>
-          <time className={styles.latest} dateTime={latestDay}>
-            {IS_CHINESE ? '截至' : 'Through'} {latestDay}
-          </time>
-        </div>
-      </header>
+    <>
       <p id={`${id}-help`} className="sr-only">
         {IS_CHINESE
           ? '横轴为日期，纵轴为累计距离。可用左右方向键查看数据。'
@@ -141,7 +128,7 @@ const DistanceChart = ({
           className={styles.plot}
           role="group"
           tabIndex={0}
-          aria-labelledby={`${id}-title`}
+          aria-labelledby={titleId}
           aria-describedby={`${id}-help`}
           onKeyDown={selectAtKey}
           onFocus={() => setSelected(points.length - 1)}
@@ -201,7 +188,7 @@ const DistanceChart = ({
       <p className="sr-only" role="status">
         {active && `${activeDate} ${distanceFormat.format(active.km)} km`}
       </p>
-    </section>
+    </>
   );
 };
 
@@ -212,17 +199,84 @@ const CumulativeDistance = ({
   activities: Parameters<typeof distanceSeries>[0];
   year?: string;
 }) => {
-  const series = useMemo(
-    () => distanceSeries(activities, year),
-    [activities, year]
-  );
   const { locale } = useLocale();
-  const title =
-    locale === 'zh'
-      ? `${year ? `${year} 年` : ''}累计跑步距离`
-      : `Cumulative running distance${year ? ` in ${year}` : ''}`;
+  const zh = locale === 'zh';
+  const titleId = useId();
+  const [type, setType] = useState('Run');
+  const options = useMemo(
+    () => [...new Set(['Run', ...activities.map(distanceActivityType)])],
+    [activities]
+  );
+  const series = useMemo(
+    () => distanceSeries(activities, year, type),
+    [activities, year, type]
+  );
+  const sportName = sportNames[type]?.[locale] ?? type;
+  const title = zh
+    ? `${year ? `${year} 年` : ''}累计${type === 'all' ? '运动' : sportName}距离`
+    : `Cumulative ${type === 'all' ? 'activity' : sportName.toLowerCase()} distance${year ? ` in ${year}` : ''}`;
+  const distanceFormat = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  const latestDay = series ? formatDay(series.latest.time) : undefined;
 
-  return series ? <DistanceChart series={series} title={title} /> : null;
+  return (
+    <section
+      id="cumulative-distance"
+      className={styles.card}
+      aria-labelledby={titleId}
+    >
+      <header className={styles.header}>
+        <div className={styles.controls}>
+          <h2 id={titleId} className={styles.title}>
+            {title}
+          </h2>
+          <select
+            aria-label={
+              zh
+                ? '累计距离的运动类型'
+                : 'Activity type for cumulative distance'
+            }
+            className={styles.sportSelect}
+            value={type}
+            onChange={(event) => setType(event.target.value)}
+          >
+            {options.map((option) => (
+              <option key={option} value={option}>
+                {sportNames[option]?.[locale] ?? option}
+              </option>
+            ))}
+            <option value="all">{zh ? '全部运动' : 'All activities'}</option>
+          </select>
+        </div>
+        {series && (
+          <div className={styles.summary}>
+            <p className={styles.total}>
+              {distanceFormat.format(series.latest.km)} <span>km</span>
+            </p>
+            <time className={styles.latest} dateTime={latestDay}>
+              {zh ? '截至' : 'Through'} {latestDay}
+            </time>
+          </div>
+        )}
+      </header>
+      {series ? (
+        <DistanceChart
+          key={`${year ?? 'all'}:${type}`}
+          series={series}
+          titleId={titleId}
+          distanceFormat={distanceFormat}
+        />
+      ) : (
+        <p className={styles.empty} role="status">
+          {zh
+            ? '当前范围内暂无这类运动记录。'
+            : 'No activities of this type in the selected period.'}
+        </p>
+      )}
+    </section>
+  );
 };
 
 export default CumulativeDistance;

@@ -198,8 +198,7 @@ function Dashboard() {
                   filter={filter}
                 />
                 <CumulativeDistance
-                  key={year ?? 'all'}
-                  activities={filtered}
+                  activities={activities}
                   year={year?.toString()}
                 />
               </div>

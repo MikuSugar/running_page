@@ -20,6 +20,31 @@
   margin-bottom: 1.5rem;
 }
 
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.sportSelect {
+  min-height: 2.25rem;
+  max-width: 100%;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--distance-border);
+  border-radius: 0.5rem;
+  background-color: var(--distance-surface);
+  color: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.empty {
+  color: var(--distance-muted);
+  font-size: 0.875rem;
+}
+
 .title {
   color: var(--heading, currentColor);
   font-size: 0.9375rem;
@@ -59,7 +84,8 @@
   white-space: nowrap;
 }
 
-.plot:focus-visible {
+.plot:focus-visible,
+.sportSelect:focus-visible {
   outline: 2px solid var(--distance-line);
   outline-offset: 2px;
 }

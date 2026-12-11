@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import getSiteMetadata from '@core/hooks/useSiteMetadata';
+import { AboutDialog } from '@/components/AboutDialog';
 import { useTheme, Theme } from '../../hooks/useTheme';
 import styles from './style.module.css';
 
@@ -67,6 +68,7 @@ const Header = () => {
               {n.name}
             </a>
           ))}
+          <AboutDialog className="cursor-pointer text-base" />
           <div className="flex items-center">
             <button
               type="button"

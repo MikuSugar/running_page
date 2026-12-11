@@ -1,7 +1,8 @@
 import siteMetadata from '../static/site-metadata';
 import { useLocale } from '../hooks/useLocale';
+import { AboutDialog } from './AboutDialog';
 
-export type Page = 'home' | 'tracks' | 'summary' | 'about';
+export type Page = 'home' | 'tracks' | 'summary';
 
 interface HeaderProps {
   dark: boolean;
@@ -17,7 +18,6 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
     { label: t('home'), page: 'home' },
     { label: t('tracks'), page: 'tracks' },
     { label: t('summary'), page: 'summary' },
-    { label: t('about'), page: 'about' },
   ];
 
   return (
@@ -61,6 +61,7 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
               {item.label}
             </button>
           ))}
+          <AboutDialog className="cursor-pointer border-0 bg-transparent p-0 text-sm text-[var(--color-muted)] transition-colors hover:text-[var(--color-text)]" />
           <button
             aria-label={
               locale === 'zh'

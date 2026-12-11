@@ -25,10 +25,6 @@ const data: ISiteMetadataResult = {
       name: 'Blog',
       url: 'https://mikusugar.me',
     },
-    {
-      name: 'About',
-      url: `${basePath}about`,
-    },
   ],
 };
 

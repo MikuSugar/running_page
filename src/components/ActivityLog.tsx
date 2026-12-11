@@ -32,6 +32,9 @@ export function ActivityLog({
   onSelectActivity,
 }: ActivityLogProps) {
   const { t, locale } = useLocale();
+  const calorieFormat = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 0,
+  });
   const [page, setPage] = useState(0);
   const [distFilter, setDistFilter] = useState<DistanceFilter>('all');
 
@@ -172,7 +175,7 @@ export function ActivityLog({
       </p>
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="border-b border-[var(--color-border)] text-left text-[var(--color-muted)]">
               <th className="pb-3 font-medium">{t('date')}</th>
@@ -180,6 +183,9 @@ export function ActivityLog({
               <th className="pb-3 font-medium">{t('name')}</th>
               <th className="pb-3 font-medium">{t('distance')}</th>
               <th className="pb-3 font-medium">{t('duration')}</th>
+              <th className="pr-4 pb-3 text-right font-medium whitespace-nowrap">
+                {t('calories')}
+              </th>
               <th className="pb-3 font-medium">{t('pace')}</th>
               <th className="pb-3 font-medium">{t('hr')}</th>
             </tr>
@@ -188,7 +194,7 @@ export function ActivityLog({
             {!pageData.length && (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="py-10 text-center text-[var(--color-muted)]"
                 >
                   {locale === 'zh'
@@ -239,6 +245,9 @@ export function ActivityLog({
                 </td>
                 <td className="py-3 text-[var(--color-muted)]">
                   {formatDuration(a.moving_time)}
+                </td>
+                <td className="py-3 pr-4 text-right text-[var(--color-muted)] tabular-nums">
+                  {a.calories == null ? '—' : calorieFormat.format(a.calories)}
                 </td>
                 <td className="py-3 text-[var(--color-muted)]">
                   {formatPace(a.average_speed)}

@@ -1,6 +1,7 @@
 import datetime
 import random
 import string
+from math import inf
 
 from activity_types import normalize_running_fields
 from geopy.geocoders import Nominatim, options
@@ -45,6 +46,7 @@ ACTIVITY_KEYS = [
     "average_heartrate",
     "average_speed",
     "elevation_gain",
+    "calories",
 ]
 
 
@@ -65,6 +67,7 @@ class Activity(Base):
     average_heartrate = Column(Float)
     average_speed = Column(Float)
     elevation_gain = Column(Float)
+    calories = Column(Float)
     streak = None
 
     def to_dict(self):
@@ -85,6 +88,12 @@ class Activity(Base):
         return out
 
 
+def normalize_calories(value):
+    if type(value) in (int, float) and 0 <= value < inf:
+        return value
+    return None
+
+
 def update_or_create_activity(session, run_activity):
     created = False
     try:
@@ -94,6 +103,7 @@ def update_or_create_activity(session, run_activity):
         activity_type, subtype, name = normalize_running_fields(
             run_activity.type, run_activity.subtype, run_activity.name
         )
+        calories = normalize_calories(getattr(run_activity, "calories", None))
 
         current_elevation_gain = 0.0  # default value
 
@@ -149,6 +159,7 @@ def update_or_create_activity(session, run_activity):
                 average_heartrate=run_activity.average_heartrate,
                 average_speed=float(run_activity.average_speed),
                 elevation_gain=current_elevation_gain,
+                calories=calories,
                 summary_polyline=(
                     run_activity.map and run_activity.map.summary_polyline or ""
                 ),
@@ -165,6 +176,8 @@ def update_or_create_activity(session, run_activity):
             activity.average_heartrate = run_activity.average_heartrate
             activity.average_speed = float(run_activity.average_speed)
             activity.elevation_gain = current_elevation_gain
+            if calories is not None:
+                activity.calories = calories
             activity.summary_polyline = (
                 run_activity.map and run_activity.map.summary_polyline or ""
             )

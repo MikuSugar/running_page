@@ -63,7 +63,14 @@ def test_training_history_requests_only_the_supported_workouts(keep_sync, monkey
     monkeypatch.setattr(keep_sync.time, "sleep", lambda _: None)
 
     def result(id_, data_type, doubtful=False):
-        return {"stats": {"id": id_, "dataType": data_type, "isDoubtful": doubtful}}
+        return {
+            "stats": {
+                "id": id_,
+                "dataType": data_type,
+                "isDoubtful": doubtful,
+                "calorie": 124.5,
+            }
+        }
 
     first = [
         result("strength", "equipmentFunctionalTraining"),
@@ -87,15 +94,37 @@ def test_training_history_requests_only_the_supported_workouts(keep_sync, monkey
         ),
     ]
 
-    assert keep_sync.get_to_download_runs_ids(session, {}, "training") == [
-        "strength",
-        "boxing",
-    ]
+    assert keep_sync.get_keep_calorie_summaries(session, {}, "training") == {
+        "strength": 124.5,
+        "boxing": 124.5,
+    }
     assert (
         session.get.call_args_list[1]
         .args[0]
         .endswith(f"type=training&lastDate={START}")
     )
+
+
+def test_keep_calories_are_exported_and_survive_an_incomplete_resync(
+    keep_sync, tmp_path
+):
+    app = keep_sync.Generator(tmp_path / "activities.db")
+    workout = keep_activity("boxing")
+    try:
+        for reported, expected in [
+            (None, None),
+            (127.5, 127.5),
+            (None, 127.5),
+            (0, 0),
+            (-1, 0),
+        ]:
+            workout["data"]["calorie"] = reported
+            track = keep_sync.parse_raw_data_to_nametuple(workout, [], [])
+            app.sync_from_app([track])
+            assert app.load()[0]["calories"] == expected
+    finally:
+        app.session.close()
+        app.session.bind.dispose()
 
 
 @pytest.mark.parametrize(("point_span", "exported"), [(20_000, True), (180_000, False)])

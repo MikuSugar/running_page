@@ -14,6 +14,7 @@ export interface Activity extends RouteFields {
   average_heartrate: number | null;
   average_speed: number; // m/s
   elevation_gain: number | null;
+  calories?: number | null; // kcal
   source: string;
   streak: number;
 }

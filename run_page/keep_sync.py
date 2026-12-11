@@ -25,6 +25,7 @@ from config import (
 from Crypto.Cipher import AES
 from haversine import haversine
 from generator import Generator
+from generator.db import normalize_calories
 
 from utils import adjust_time
 
@@ -86,9 +87,8 @@ def login(session, mobile, password):
         return session, headers
 
 
-def get_to_download_runs_ids(session, headers, sport_type):
+def iter_keep_activity_stats(session, headers, sport_type):
     last_date = 0
-    result = []
 
     while True:
         r = session.get(
@@ -103,21 +103,24 @@ def get_to_download_runs_ids(session, headers, sport_type):
                 stats = log.get("stats")
                 if not stats or stats.get("isDoubtful"):
                     continue
-                if (
-                    sport_type == "training"
-                    and stats.get("dataType") not in KEEP_TRAINING_TYPES
-                ):
-                    continue
-                result.append(stats["id"])
+                yield stats
         next_date = page["lastTimestamp"]
         if not next_date:
-            return list(dict.fromkeys(result))
+            return
         if next_date == last_date:
             raise ValueError(f"Keep {sport_type} history returned the same page twice")
         last_date = next_date
         since_time = datetime.fromtimestamp(last_date // 1000, tz=UTC)
         print(f"Reading Keep {sport_type} history before {since_time}")
         time.sleep(1)
+
+
+def get_keep_calorie_summaries(session, headers, sport_type):
+    return {
+        stats["id"]: normalize_calories(stats.get("calorie"))
+        for stats in iter_keep_activity_stats(session, headers, sport_type)
+        if sport_type != "training" or stats.get("dataType") in KEEP_TRAINING_TYPES
+    }
 
 
 def get_single_run_data(session, headers, run_id, sport_type):
@@ -318,6 +321,7 @@ def parse_raw_data_to_nametuple(
         "map": run_map(polyline_str),
         "start_latlng": start_latlng,
         "distance": distance,
+        "calories": normalize_calories(run_data.get("calorie")),
         "moving_time": timedelta(seconds=run_data["duration"]),
         "elapsed_time": timedelta(
             seconds=int((run_data["endTime"] - run_data["startTime"]) // 1000)
@@ -346,7 +350,8 @@ def get_all_keep_tracks(
     s, headers = login(s, email, password)
     tracks = []
     for api in keep_sports_data_api:
-        runs = get_to_download_runs_ids(s, headers, api)
+        calorie_summaries = get_keep_calorie_summaries(s, headers, api)
+        runs = list(calorie_summaries)
         if not full_sync:
             runs = [run for run in runs if run.split("_")[1] not in old_tracks_ids]
         print(f"{len(runs)} new keep {api} data to generate")
@@ -370,6 +375,8 @@ def get_all_keep_tracks(
                     run_data, old_gpx_ids, old_tcx_ids, with_gpx, with_tcx
                 )
                 if track is not None:
+                    if track.calories is None:
+                        track = track._replace(calories=calorie_summaries[run])
                     tracks.append(track)
             except Exception as e:  # noqa: BLE001
                 print(f"Something wrong paring keep id {run}: " + str(e))

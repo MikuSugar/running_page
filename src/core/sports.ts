@@ -69,13 +69,13 @@ export function activityDisplayName(
   locale: Locale,
   label = sports[sportTypeForActivity(activity)][locale]
 ): string {
-  if (activity.name === `${activity.type} from keep`) {
+  const name = activity.name?.trim();
+  if (name?.toLowerCase() === `${activity.type.toLowerCase()} from keep`) {
     const trainingName =
       activity.type === 'Training' && activity.subtype
         ? keepTrainingNames[activity.subtype]?.[locale]
         : undefined;
-    if (trainingName) return trainingName;
-    if (locale === 'zh') return `Keep ${label}`;
+    return trainingName ?? label;
   }
-  return activity.name || label;
+  return name?.replace(/^keep(?:\s+|$)|\s+from keep$/gi, '').trim() || label;
 }

@@ -5,6 +5,7 @@ import {
   sports,
   sportTypeForActivity,
 } from '../core/sports';
+import type { SportCategory } from '../core/sports';
 import type { Activity, SportFilter } from '../types';
 import { formatDuration, formatPace } from '../hooks/useActivities';
 import { useLocale } from '../hooks/useLocale';
@@ -21,7 +22,24 @@ interface ActivityLogProps {
 
 const PAGE_SIZE = 16;
 
-type DistanceFilter = 'all' | '10' | '20' | '40';
+type LogSport = SportCategory | 'Treadmill';
+type TypeFilter = 'all' | LogSport;
+
+const logDistances = [0, 10, 20, 40] as const;
+const logSports: LogSport[] = [
+  'Run',
+  'Treadmill',
+  'Ride',
+  'Walk',
+  'Hike',
+  'Training',
+];
+
+function logSportForActivity(activity: Activity): LogSport {
+  return isTreadmillRun(activity)
+    ? 'Treadmill'
+    : sportTypeForActivity(activity);
+}
 
 export function ActivityLog({
   activities,
@@ -36,28 +54,29 @@ export function ActivityLog({
     maximumFractionDigits: 0,
   });
   const [page, setPage] = useState(0);
-  const [distFilter, setDistFilter] = useState<DistanceFilter>('all');
+  const [distFilter, setDistFilter] =
+    useState<(typeof logDistances)[number]>(0);
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const minimumDistance = distFilter * 1000;
+
+  const sportLabel = (sport: LogSport) => {
+    if (sport === 'Treadmill') return t('treadmill');
+    if (sport === 'Run') return t('outdoorRun');
+    return sports[sport][locale];
+  };
 
   const sorted = useMemo(() => {
-    const filtered = activities.filter((a) => {
-      const km = a.distance / 1000;
-      switch (distFilter) {
-        case '10':
-          return km >= 10;
-        case '20':
-          return km >= 20;
-        case '40':
-          return km >= 40;
-        default:
-          return true;
-      }
-    });
+    const filtered = activities.filter(
+      (a) =>
+        (typeFilter === 'all' || logSportForActivity(a) === typeFilter) &&
+        (minimumDistance === 0 || a.distance >= minimumDistance)
+    );
     return filtered.sort(
       (a, b) =>
         new Date(b.start_date_local).getTime() -
         new Date(a.start_date_local).getTime()
     );
-  }, [activities, distFilter]);
+  }, [activities, typeFilter, minimumDistance]);
   const selectedId = selectedActivity?.run_id;
   const [previousSelection, setPreviousSelection] = useState(selectedId);
   const [previousSorted, setPreviousSorted] = useState(sorted);
@@ -67,9 +86,21 @@ export function ActivityLog({
     const idx = sorted.findIndex((a) => a.run_id === selectedId);
     if (idx >= 0) {
       setPage(Math.floor(idx / PAGE_SIZE));
-    } else if (selectedId != null && distFilter !== 'all') {
-      setDistFilter('all');
     } else {
+      if (selectedActivity) {
+        if (
+          typeFilter !== 'all' &&
+          logSportForActivity(selectedActivity) !== typeFilter
+        ) {
+          setTypeFilter('all');
+        }
+        if (
+          minimumDistance > 0 &&
+          selectedActivity.distance < minimumDistance
+        ) {
+          setDistFilter(0);
+        }
+      }
       setPage(
         Math.min(page, Math.max(0, Math.ceil(sorted.length / PAGE_SIZE) - 1))
       );
@@ -80,14 +111,15 @@ export function ActivityLog({
   const pageData = sorted
     .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
     .map((activity) => {
-      const sport = sports[sportTypeForActivity(activity)];
-      const label = isTreadmillRun(activity)
-        ? t('treadmill')
-        : activity.type === 'Run'
-          ? t('outdoorRun')
-          : sport[locale];
+      const sport = logSportForActivity(activity);
+      const label = sportLabel(sport);
       const name = activityDisplayName(activity, locale, label);
-      return { activity, label, name, icon: sport.icon };
+      return {
+        activity,
+        label,
+        name,
+        icon: sports[sport === 'Treadmill' ? 'Run' : sport].icon,
+      };
     });
 
   return (
@@ -143,27 +175,41 @@ export function ActivityLog({
       <div
         role="group"
         aria-label={locale === 'zh' ? '距离筛选' : 'Distance filter'}
-        className="mb-5 flex items-center gap-2"
+        className="mb-3 flex items-center gap-2"
       >
-        {(
-          [
-            ['all', t('all')],
-            ['10', '10km+'],
-            ['20', '20km+'],
-            ['40', '40km+'],
-          ] as [DistanceFilter, string][]
-        ).map(([val, label]) => (
+        {logDistances.map((km) => (
           <button
-            key={val}
-            aria-pressed={distFilter === val}
+            key={km}
+            aria-pressed={distFilter === km}
             onClick={() => {
               onSelectActivity?.(null);
-              setDistFilter(val);
+              setDistFilter(km);
               setPage(0);
             }}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${distFilter === val ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
+            className={`rounded-full px-3 py-1 text-xs font-medium ${distFilter === km ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
           >
-            {label}
+            {km === 0 ? t('all') : `${km}km+`}
+          </button>
+        ))}
+      </div>
+
+      <div
+        role="group"
+        aria-label={locale === 'zh' ? '类型筛选' : 'Activity type filter'}
+        className="mb-5 flex flex-wrap items-center gap-2"
+      >
+        {(['all', ...logSports] as const).map((sport) => (
+          <button
+            key={sport}
+            aria-pressed={typeFilter === sport}
+            onClick={() => {
+              onSelectActivity?.(null);
+              setTypeFilter(sport);
+              setPage(0);
+            }}
+            className={`rounded-full px-3 py-1 text-xs font-medium ${typeFilter === sport ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
+          >
+            {sport === 'all' ? t('allActivityTypes') : sportLabel(sport)}
           </button>
         ))}
       </div>

@@ -50,7 +50,7 @@ export function AboutDialog({
         ref={dialogRef}
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-[var(--color-border,var(--color-activity-card))] bg-[var(--color-card,var(--color-bg))] text-left text-[var(--color-text,var(--color-tx))] shadow-xl backdrop:bg-black/50"
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-[var(--color-border,var(--color-activity-card))] bg-[var(--color-card,var(--color-bg))] text-left whitespace-normal text-[var(--color-text,var(--color-tx))] shadow-xl backdrop:bg-black/50"
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}

@@ -117,11 +117,7 @@ function SummaryCard({
     <article className={panel}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="text-lg font-semibold">
-          {label === 'Life'
-            ? zh
-              ? '全部历程'
-              : 'All time · Life'
-            : label}
+          {label === 'Life' ? (zh ? '全部历程' : 'All time · Life') : label}
         </h2>
         <p className="text-2xl font-semibold text-[var(--color-accent)] tabular-nums">
           {number(training ? stats.seconds / 60 : stats.distance / 1000)}{' '}

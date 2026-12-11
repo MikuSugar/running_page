@@ -1,4 +1,5 @@
 import polyline
+from activity_types import is_treadmill_run
 from haversine import haversine
 
 # A jump larger than this means missing GPS data, not a straight running line.
@@ -46,11 +47,7 @@ def add_path_info(activity):
     if (
         len(points) < 2
         or distance <= 0
-        or activity.get("type") == "VirtualRun"
-        or (
-            activity.get("type") == "Run"
-            and activity.get("subtype") in {"indoor", "treadmill"}
-        )
+        or is_treadmill_run(activity.get("type"), activity.get("subtype"))
         or any(not (-90 <= lat <= 90 and -180 <= lon <= 180) for lat, lon in points)
     ):
         activity["segments"] = []

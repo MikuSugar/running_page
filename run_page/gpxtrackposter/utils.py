@@ -13,6 +13,7 @@ from datetime import datetime
 import colour
 import pytz
 import s2sphere as s2
+from activity_types import RUN_TYPES
 
 try:
     from tzfpy import get_tz
@@ -160,7 +161,7 @@ def parse_datetime_to_local(start_time, end_time, point):
 
 
 def get_normalized_sport_type(sport_type):
-    if sport_type == "Run":
+    if sport_type in RUN_TYPES:
         return "running"
     elif sport_type == "Walk":
         return "walking"

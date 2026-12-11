@@ -4,6 +4,7 @@ import sys
 
 import arrow
 import stravalib
+from activity_types import RUN_TYPES
 from gpxtrackposter import track_loader
 from polyline_processor import filter_out
 from route_processor import add_path_info
@@ -68,7 +69,7 @@ class Generator:
                 filters = {"before": datetime.datetime.now(datetime.UTC)}
 
         for activity in self.client.get_activities(**filters):
-            if self.only_run and activity.type != "Run":
+            if self.only_run and activity.type not in RUN_TYPES:
                 continue
             if IGNORE_BEFORE_SAVING and activity.map and activity.map.summary_polyline:
                 activity.map.summary_polyline = filter_out(
@@ -134,7 +135,7 @@ class Generator:
         # if sub_type is not in the db, just add an empty string to it
         query = self.session.query(Activity).filter(Activity.distance > 0.1)
         if self.only_run:
-            query = query.filter(Activity.type == "Run")
+            query = query.filter(Activity.type.in_(RUN_TYPES))
 
         activities = query.order_by(Activity.start_date_local)
         activity_list = []

@@ -7,7 +7,11 @@ import {
   extractProvince,
 } from '../hooks/useActivities';
 import { AVATAR } from '../config';
-import { isTreadmillRun } from '../core/routeFallback';
+import {
+  activityDisplayName,
+  sports,
+  sportTypeForActivity,
+} from '../core/sports';
 
 interface ProfileCardProps {
   activities: Activity[];
@@ -73,7 +77,7 @@ export const ProfileCard = memo(function ProfileCard({
             new Date(a.start_date_local).getTime()
         )[0]
       : null;
-  const latestIsTreadmill = latest && isTreadmillRun(latest);
+  const latestSport = latest && sports[sportTypeForActivity(latest)];
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -229,12 +233,12 @@ export const ProfileCard = memo(function ProfileCard({
             {locale === 'zh' ? '最近活动' : 'Latest Activity'}
           </p>
           <p className="text-sm font-medium">
-            {(latest.type === 'Run' || latestIsTreadmill) && (
+            {latestSport && (
               <span aria-hidden="true" className="mr-1.5">
-                🏃
+                {latestSport.icon}
               </span>
             )}
-            {latestIsTreadmill ? t('treadmill') : latest.name || latest.type}
+            {activityDisplayName(latest, locale)}
             <span className="font-normal text-[var(--color-muted)]">
               {' '}
               · {formatDistance(latest.distance)} km ·{' '}

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { normalizeActivity } from '../sports';
 import type { Activity, SportFilter } from '../types';
 
 // Canonical province extraction — handles all 3 location_country formats,
@@ -221,8 +222,8 @@ const loadActivityData = () => {
       return response.json() as Promise<Activity[]>;
     })
     .then((data) => {
-      activityDataCache = data;
-      return data;
+      activityDataCache = data.map(normalizeActivity);
+      return activityDataCache;
     })
     .catch((error: unknown) => {
       activityDataError = error;

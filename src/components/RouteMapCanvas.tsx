@@ -4,7 +4,6 @@ import type { Activity } from '../types';
 import {
   getRoute,
   hasRoute,
-  isTreadmillRun,
   routeForActivity,
   RUN_ROUTE_COLOR,
   SELECTED_ROUTE_COLOR,
@@ -77,7 +76,6 @@ export function RouteMapCanvas({
         : null,
     [selectedActivity, allActivities]
   );
-  const treadmill = selectedActivity && isTreadmillRun(selectedActivity);
   const fallbackActivity =
     selectedActivity && !hasRoute(selectedActivity) ? displayActivity : null;
 
@@ -330,15 +328,11 @@ export function RouteMapCanvas({
         <div ref={containerRef} className="h-full w-full" />
         {!routes.length && (
           <div className="route-map-empty" role="status">
-            {treadmill
-              ? zh
-                ? '跑步机活动没有 GPS 轨迹'
-                : 'Treadmill runs have no GPS route'
-              : zh
-                ? selectedActivity
-                  ? '这次活动没有 GPS 轨迹'
-                  : '当前筛选没有 GPS 轨迹'
-                : 'No GPS route available'}
+            {zh
+              ? selectedActivity
+                ? '这次活动没有 GPS 轨迹'
+                : '当前筛选没有 GPS 轨迹'
+              : 'No GPS route available'}
           </div>
         )}
       </div>

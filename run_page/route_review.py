@@ -14,6 +14,7 @@ from tempfile import NamedTemporaryFile
 
 import polyline
 import requests
+from activity_types import is_treadmill_run
 
 from config import JSON_FILE
 
@@ -55,7 +56,9 @@ def load_reviews():
 
 
 def has_route(activity):
-    return bool(activity.get("summary_polyline") and activity.get("segments"))
+    return not is_treadmill_run(activity.get("type"), activity.get("subtype")) and bool(
+        activity.get("summary_polyline") and activity.get("segments")
+    )
 
 
 def route_fingerprint(activity):

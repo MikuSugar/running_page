@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 import requests
+from activity_types import is_treadmill_run
 
 from config import JSON_FILE
 
@@ -50,7 +51,7 @@ def queue(path):
 def route_status(activity, reviews):
     from route_review import has_route, route_verdict
 
-    if activity["type"] == "VirtualRun":
+    if is_treadmill_run(activity["type"], activity.get("subtype")):
         return "不适用（跑步机）"
     if not has_route(activity):
         return "无可绘制轨迹"
@@ -62,7 +63,11 @@ def route_status(activity, reviews):
 
 
 def notification(activity, reviews, device_key):
-    kind = {"Run": "户外跑步", "VirtualRun": "跑步机"}.get(activity["type"], activity["type"])
+    kind = activity["type"]
+    if is_treadmill_run(kind, activity.get("subtype")):
+        kind = "跑步机"
+    elif kind == "Run":
+        kind = "户外跑步"
     body = [activity["start_date_local"],
             f"{kind} · {activity['distance']/1000:.2f} 公里",
             f"用时 {activity['moving_time']}"]

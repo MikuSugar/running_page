@@ -1,4 +1,5 @@
-import { hasRoute, isTreadmillRun } from '@core/routeFallback';
+import { hasRoute } from '@core/routeFallback';
+import { isTreadmillRun } from '@core/sports';
 import type { RouteFields } from '@core/routeFallback';
 import { chinaCities } from '../static/city';
 import {
@@ -205,8 +206,6 @@ const getActivitySport = (act: Activity): string => {
       }
       return ACTIVITY_TYPES.RUN_GENERIC_TITLE;
     } else if (act.subtype === 'trail') return ACTIVITY_TYPES.RUN_TRAIL_TITLE;
-    else if (act.subtype === 'treadmill')
-      return ACTIVITY_TYPES.RUN_TREADMILL_TITLE;
     else return ACTIVITY_TYPES.RUN_GENERIC_TITLE;
   } else if (act.type === 'hiking') {
     return ACTIVITY_TYPES.HIKING_TITLE;
@@ -223,7 +222,7 @@ const getActivitySport = (act: Activity): string => {
 };
 
 const titleForRun = (run: Activity): string => {
-  if (isTreadmillRun(run)) return ACTIVITY_TYPES.RUN_TREADMILL_TITLE;
+  if (isTreadmillRun(run)) return ACTIVITY_TYPES.RUN_GENERIC_TITLE;
   if (RICH_TITLE) {
     // 1. try to use user defined name
     if (run.name != '') {

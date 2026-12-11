@@ -9,6 +9,11 @@ import {
   YAxis,
 } from 'recharts';
 import type { Activity } from '../types';
+import {
+  activityDisplayName,
+  sports,
+  sportTypeForActivity,
+} from '../core/sports';
 import { useLocale } from '../hooks/useLocale';
 import { formatPace } from '../hooks/useActivities';
 import {
@@ -174,7 +179,8 @@ function SummaryCard({
               onClick={() => onSelectActivity(a)}
             >
               <span>
-                {a.start_date_local.slice(11, 16)} · {a.name}
+                {a.start_date_local.slice(11, 16)} ·{' '}
+                {activityDisplayName(a, zh ? 'zh' : 'en')}
               </span>
               <span className="shrink-0 text-[var(--color-accent)]">
                 {number(a.distance / 1000)} km ↗
@@ -200,8 +206,8 @@ export function SummaryPage({
   const [sport, setSport] = useState('all');
   const [year, setYear] = useState('all');
   const [limit, setLimit] = useState(12);
-  const sports = useMemo(
-    () => [...new Set(activities.map((a) => a.type))].sort(),
+  const sportOptions = useMemo(
+    () => [...new Set(activities.map(sportTypeForActivity))].sort(),
     [activities]
   );
   const years = useMemo(
@@ -216,7 +222,7 @@ export function SummaryPage({
       groupSummary(
         activities.filter(
           (a) =>
-            (sport === 'all' || a.type === sport) &&
+            (sport === 'all' || sportTypeForActivity(a) === sport) &&
             (year === 'all' || summaryKeyYear(a, period) === year)
         ),
         period
@@ -254,9 +260,9 @@ export function SummaryPage({
               }}
             >
               <option value="all">{zh ? '全部运动' : 'All sports'}</option>
-              {sports.map((s) => (
+              {sportOptions.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {sports[s]?.[locale] ?? s}
                 </option>
               ))}
             </select>

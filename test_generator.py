@@ -71,3 +71,40 @@ def test_load_preserves_source_routes_and_missing_gps(
     finally:
         app.session.close()
         app.session.bind.dispose()
+
+
+def test_running_export_includes_legacy_treadmill(generator, tmp_path):
+    app = generator.Generator(tmp_path / "activities.db")
+    try:
+        date = "2026-01-01 12:00:00"
+        outdoor = {
+            **_activities()[0],
+            "start_date": date,
+            "start_date_local": date,
+        }
+        app.session.add(generator.Activity(**outdoor))
+        app.session.add(
+            generator.Activity(
+                **{
+                    **outdoor,
+                    "run_id": 2,
+                    "type": "VirtualRun",
+                    "subtype": None,
+                    "name": "VirtualRun from keep",
+                }
+            )
+        )
+        app.session.add(generator.Activity(**{**outdoor, "run_id": 3, "type": "Ride"}))
+        app.session.commit()
+
+        app.only_run = True
+        exported = {activity["run_id"]: activity for activity in app.load()}
+        assert set(exported) == {1, 2}
+        assert exported[1]["type"] == exported[2]["type"] == "Run"
+        assert exported[2]["subtype"] == "treadmill"
+        assert exported[2]["name"] == "Run from keep"
+        assert exported[2]["segments"] == []
+        assert app.session.get(generator.Activity, 2).type == "VirtualRun"
+    finally:
+        app.session.close()
+        app.session.bind.dispose()

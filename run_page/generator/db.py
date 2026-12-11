@@ -2,6 +2,7 @@ import datetime
 import random
 import string
 
+from activity_types import normalize_running_fields
 from geopy.geocoders import Nominatim, options
 from sqlalchemy import (
     Column,
@@ -78,6 +79,9 @@ class Activity(Base):
         if self.streak:
             out["streak"] = self.streak
 
+        out["type"], out["subtype"], out["name"] = normalize_running_fields(
+            out["type"], out["subtype"], out["name"]
+        )
         return out
 
 
@@ -86,6 +90,9 @@ def update_or_create_activity(session, run_activity):
     try:
         activity = (
             session.query(Activity).filter_by(run_id=int(run_activity.id)).first()
+        )
+        activity_type, subtype, name = normalize_running_fields(
+            run_activity.type, run_activity.subtype, run_activity.name
         )
 
         current_elevation_gain = 0.0  # default value
@@ -130,12 +137,12 @@ def update_or_create_activity(session, run_activity):
 
             activity = Activity(
                 run_id=run_activity.id,
-                name=run_activity.name,
+                name=name,
                 distance=run_activity.distance,
                 moving_time=run_activity.moving_time,
                 elapsed_time=run_activity.elapsed_time,
-                type=run_activity.type,
-                subtype=run_activity.subtype,
+                type=activity_type,
+                subtype=subtype,
                 start_date=run_activity.start_date,
                 start_date_local=run_activity.start_date_local,
                 location_country=location_country,
@@ -149,12 +156,12 @@ def update_or_create_activity(session, run_activity):
             session.add(activity)
             created = True
         else:
-            activity.name = run_activity.name
+            activity.name = name
             activity.distance = float(run_activity.distance)
             activity.moving_time = run_activity.moving_time
             activity.elapsed_time = run_activity.elapsed_time
-            activity.type = run_activity.type
-            activity.subtype = run_activity.subtype
+            activity.type = activity_type
+            activity.subtype = subtype
             activity.average_heartrate = run_activity.average_heartrate
             activity.average_speed = float(run_activity.average_speed)
             activity.elevation_gain = current_elevation_gain

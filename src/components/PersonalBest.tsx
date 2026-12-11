@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import type { Activity } from '../types';
+import { isTreadmillRun } from '../core/sports';
 import { useLocale } from '../hooks/useLocale';
 import { parseMovingTime } from '../hooks/useActivities';
 
@@ -33,7 +34,10 @@ export const PersonalBest = memo(function PersonalBest({
   // Only outdoor runs with valid GPS tracks (polyline must be substantial, not just a point)
   const runs = activities.filter(
     (a) =>
-      a.type === 'Run' && a.summary_polyline && a.summary_polyline.length > 20
+      a.type === 'Run' &&
+      !isTreadmillRun(a) &&
+      a.summary_polyline &&
+      a.summary_polyline.length > 20
   );
 
   const labels: Record<string, string> =

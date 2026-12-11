@@ -1,6 +1,10 @@
 import { useState, useMemo } from 'react';
-import { isTreadmillRun } from '../core/routeFallback';
-import { sports, sportTypeForActivity } from '../core/sports';
+import {
+  activityDisplayName,
+  isTreadmillRun,
+  sports,
+  sportTypeForActivity,
+} from '../core/sports';
 import type { Activity, SportFilter } from '../types';
 import { formatDuration, formatPace } from '../hooks/useActivities';
 import { useLocale } from '../hooks/useLocale';
@@ -79,12 +83,7 @@ export function ActivityLog({
         : activity.type === 'Run'
           ? t('outdoorRun')
           : (sport?.[locale] ?? activity.type);
-      const name =
-        locale === 'zh' &&
-        sport &&
-        activity.name === `${activity.type} from keep`
-          ? `Keep ${label}`
-          : activity.name || label;
+      const name = activityDisplayName(activity, locale, label);
       return { activity, label, name, icon: sport?.icon ?? '📌' };
     });
 

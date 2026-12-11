@@ -1,4 +1,5 @@
 import polyline from '@mapbox/polyline';
+import { isTreadmillRun } from './sports';
 
 export type Coordinate = [longitude: number, latitude: number];
 
@@ -12,13 +13,6 @@ export interface RouteFields {
 }
 
 type MappedActivity = RouteFields & { start_date_local: string };
-
-export const isTreadmillRun = ({
-  type,
-  subtype,
-}: Pick<RouteFields, 'type' | 'subtype'>) =>
-  type === 'VirtualRun' ||
-  (type === 'Run' && (subtype === 'treadmill' || subtype === 'indoor'));
 
 export const RUN_ROUTE_COLOR = '#b51e73';
 export const SELECTED_ROUTE_COLOR = '#941052';

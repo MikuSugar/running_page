@@ -33,7 +33,7 @@ KEEP2STRAVA = {
     "outdoorWalking": "Walk",
     "outdoorRunning": "Run",
     "outdoorCycling": "Ride",
-    "indoorRunning": "VirtualRun",
+    "indoorRunning": "Run",
     "mountaineering": "Hiking",
 }
 KEEP2TCX = {
@@ -274,12 +274,14 @@ def parse_raw_data_to_nametuple(
     if not run_data["duration"]:
         print(f"ID {keep_id} has no total time just ignore please check")
         return
+    activity_type = KEEP2STRAVA[run_data["dataType"]]
     d = {
         "id": int(keep_id),
-        "name": f"{KEEP2STRAVA[run_data['dataType']]} from keep",
-        # future to support others workout now only for run
-        "type": f"{KEEP2STRAVA[(run_data['dataType'])]}",
-        "subtype": f"{KEEP2STRAVA[(run_data['dataType'])]}",
+        "name": f"{activity_type} from keep",
+        "type": activity_type,
+        "subtype": (
+            "treadmill" if run_data["dataType"] == "indoorRunning" else activity_type
+        ),
         "start_date": datetime.strftime(start_date, "%Y-%m-%d %H:%M:%S"),
         "end": datetime.strftime(end, "%Y-%m-%d %H:%M:%S"),
         "start_date_local": datetime.strftime(start_date_local, "%Y-%m-%d %H:%M:%S"),

@@ -1,3 +1,4 @@
+import journalMiku from '@assets/miku/journal-miku.webp';
 import siteMetadata from '../static/site-metadata';
 import { useLocale } from '../hooks/useLocale';
 import { AboutDialog } from './AboutDialog';
@@ -21,30 +22,30 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
   ];
 
   return (
-    <header className="miku-header sticky top-0 z-50 border-b border-[var(--color-border)]">
-      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <header className="sticky top-0 z-50 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
+      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-1 px-2 py-2 sm:gap-4 sm:px-6">
         {/* Logo → home */}
         <button
           type="button"
           onClick={() => onNavigate('home')}
           aria-label={locale === 'zh' ? '回到首页' : 'Go to home'}
           title={locale === 'zh' ? '回到首页' : 'Go to home'}
-          className="flex items-center gap-2.5 border-0 bg-transparent p-0 text-base font-bold tracking-tight text-[var(--color-text)] sm:text-lg"
+          className="flex h-9 min-w-9 shrink-0 items-center justify-center gap-2.5 border-0 bg-transparent p-0 text-lg font-bold tracking-tight text-[var(--color-text)]"
         >
           <img
             src={siteMetadata.logo}
             alt=""
-            width={38}
-            height={38}
+            width={34}
+            height={34}
             className="rounded-full"
           />
-          {t('siteTitle')}
+          <span className="hidden sm:inline">MikuSugar</span>
         </button>
 
         {/* Right nav */}
         <nav
           aria-label={t('navigation')}
-          className="flex flex-wrap items-center gap-3 sm:gap-5"
+          className="flex flex-1 items-center justify-between whitespace-nowrap sm:flex-none sm:gap-x-5 max-sm:[&>button]:h-9 max-sm:[&>button]:text-xs"
         >
           {navItems.map((item) => (
             <button
@@ -52,17 +53,21 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
               type="button"
               key={item.page}
               onClick={() => onNavigate(item.page)}
-              className={`cursor-pointer border-0 bg-transparent p-0 text-sm transition-colors ${
+              className={`relative border-0 bg-transparent px-1 text-sm transition-colors sm:px-0 ${
                 item.page === page
-                  ? 'font-medium text-[var(--color-accent)]'
+                  ? 'font-semibold text-[var(--color-accent)] after:absolute after:inset-x-1 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-current sm:after:inset-x-0'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
               }`}
             >
               {item.label}
             </button>
           ))}
-          <AboutDialog className="cursor-pointer border-0 bg-transparent p-0 text-sm text-[var(--color-muted)] transition-colors hover:text-[var(--color-text)]" />
+          <AboutDialog
+            illustration={journalMiku}
+            className="border-0 bg-transparent px-1 text-sm text-[var(--color-muted)] transition-colors hover:text-[var(--color-text)] sm:px-0"
+          />
           <button
+            type="button"
             aria-label={
               locale === 'zh'
                 ? dark
@@ -86,6 +91,7 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
           >
             {dark ? (
               <svg
+                aria-hidden="true"
                 className="h-4 w-4"
                 fill="none"
                 viewBox="0 0 24 24"
@@ -100,6 +106,7 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
               </svg>
             ) : (
               <svg
+                aria-hidden="true"
                 className="h-4 w-4"
                 fill="none"
                 viewBox="0 0 24 24"
@@ -115,8 +122,10 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
             )}
           </button>
           <button
+            type="button"
             onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold text-[var(--color-muted)] transition-colors hover:bg-[var(--color-card)] hover:text-[var(--color-text)]"
+            aria-label={locale === 'zh' ? 'Switch to English' : '切换中文'}
             title={locale === 'zh' ? 'Switch to English' : '切换中文'}
           >
             {locale === 'zh' ? 'EN' : '中'}

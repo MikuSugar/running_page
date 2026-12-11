@@ -16,6 +16,7 @@ import {
   type SportCategory,
 } from '../core/sports';
 import { useLocale } from '../hooks/useLocale';
+import summaryArt from '@assets/miku/daybreak-summary.webp';
 import { formatPace, parseMovingTime } from '../hooks/useActivities';
 import {
   groupSummary,
@@ -118,7 +119,7 @@ function SummaryCard({
         <h2 className="text-lg font-semibold">
           {label === 'Life'
             ? zh
-              ? '全部历程 · Life'
+              ? '全部历程'
               : 'All time · Life'
             : label}
         </h2>
@@ -255,25 +256,34 @@ export function SummaryPage({
     ['month', zh ? '月' : 'Month'],
     ['week', zh ? '周' : 'Week'],
     ['day', zh ? '日' : 'Day'],
-    ['life', 'Life'],
+    ['life', zh ? '累计' : 'Life'],
   ];
   return (
     <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('summary')}</h1>
-          <p className="mt-2 text-sm text-[var(--color-muted)]">
-            {zh
-              ? '按时间回看每一段运动历程。'
-              : 'Your activity history, one period at a time.'}
-          </p>
+        <div className="flex items-center gap-3">
+          <img
+            src={summaryArt}
+            alt=""
+            width={128}
+            height={149}
+            className="diary-vignette"
+          />
+          <div>
+            <h1 className="text-2xl font-semibold">{t('summary')}</h1>
+            <p className="mt-1 text-sm text-[var(--color-muted)]">
+              {zh
+                ? '按时间回看每一段运动历程。'
+                : 'Your activity history, one period at a time.'}
+            </p>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2 sm:gap-3">
           <label className="text-xs text-[var(--color-muted)]">
             {zh ? '运动类型' : 'Sport'}
             <select
               aria-label={zh ? '运动类型' : 'Sport'}
-              className={`${control} ml-2`}
+              className={`${control} ml-1 sm:ml-2`}
               value={sport}
               onChange={(e) => {
                 setSport(e.target.value as SportCategory | 'all');
@@ -292,7 +302,7 @@ export function SummaryPage({
             {zh ? '年份' : 'Year'}
             <select
               aria-label={zh ? '汇总年份' : 'Summary year'}
-              className={`${control} ml-2`}
+              className={`${control} ml-1 sm:ml-2`}
               value={year}
               onChange={(e) => {
                 setYear(e.target.value);
@@ -311,17 +321,18 @@ export function SummaryPage({
         <div
           role="group"
           aria-label={zh ? '汇总周期' : 'Summary period'}
-          className="flex gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-1"
+          className="flex w-full flex-wrap gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-1 sm:w-auto"
         >
           {periods.map(([value, label]) => (
             <button
               key={value}
+              type="button"
               aria-pressed={period === value}
               onClick={() => {
                 setPeriod(value);
                 setLimit(12);
               }}
-              className={`rounded-lg px-4 py-2 text-sm ${period === value ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
+              className={`flex-auto rounded-lg px-2 py-3 text-sm sm:flex-none sm:px-4 sm:py-2 ${period === value ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
             >
               {label}
             </button>

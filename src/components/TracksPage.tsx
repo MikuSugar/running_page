@@ -15,6 +15,7 @@ import {
   formatPace,
 } from '../hooks/useActivities';
 import { useLocale } from '../hooks/useLocale';
+import tracksArt from '@assets/miku/daybreak-tracks.webp';
 
 type SportType = 'Run';
 const trackPlaceholders = Array.from({ length: 40 }, (_, id) => ({
@@ -274,7 +275,7 @@ export function TracksPage({
   ];
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-6">
+    <main className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-6">
       {/* Top bar: back + title */}
       <div className="mb-5 flex items-center gap-4">
         <button
@@ -282,6 +283,7 @@ export function TracksPage({
           className="flex shrink-0 items-center gap-1.5 text-sm text-[var(--color-muted)] transition-colors hover:text-[var(--color-text)]"
         >
           <svg
+            aria-hidden="true"
             className="h-4 w-4"
             fill="none"
             viewBox="0 0 24 24"
@@ -296,9 +298,18 @@ export function TracksPage({
           </svg>
           {locale === 'zh' ? '返回' : 'Back'}
         </button>
-        <h1 className="shrink-0 text-lg font-bold">
-          {locale === 'zh' ? '轨迹墙' : 'Track Wall'}
-        </h1>
+        <div className="flex items-center gap-3 border-l border-[var(--color-border)] pl-4">
+          <h1 className="text-xl font-semibold">
+            {locale === 'zh' ? '轨迹墙' : 'Track Wall'}
+          </h1>
+          <img
+            src={tracksArt}
+            alt=""
+            width={128}
+            height={155}
+            className="diary-vignette"
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[340px_1fr]">
@@ -733,6 +744,6 @@ export function TracksPage({
         </div>
         {/* end right column */}
       </div>
-    </div>
+    </main>
   );
 }

@@ -49,6 +49,14 @@ export function RouteMapCanvas({
 }: RouteMapProps) {
   const { locale, t } = useLocale();
   const zh = locale === 'zh';
+  const calorieFormat = useMemo(
+    () => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }),
+    [locale]
+  );
+  const selectedCalories =
+    selectedActivity?.calories != null
+      ? `${calorieFormat.format(selectedActivity.calories)} ${t('calorieUnit')}`
+      : null;
   const panelRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -282,7 +290,9 @@ export function RouteMapCanvas({
             title={selectedActivity?.name}
           >
             {selectedActivity
-              ? `${selectedActivity.name} · ${(selectedActivity.distance / 1000).toFixed(1)} km`
+              ? `${selectedActivity.name} · ${(selectedActivity.distance / 1000).toFixed(1)} km${
+                  selectedCalories ? ` · ${selectedCalories}` : ''
+                }`
               : `${routes.length.toLocaleString()} ${zh ? '条轨迹' : 'routes'}`}
           </p>
         </div>

@@ -1,4 +1,10 @@
-type RunDistance = { start_date_local: string; distance: number };
+import { isTreadmillRun } from '@/core/routeFallback';
+import type { Activity } from '@/types';
+
+type ActivityDistance = Pick<
+  Activity,
+  'type' | 'subtype' | 'start_date_local' | 'distance'
+>;
 
 const monthStart = (time: number, offset = 0) => {
   const date = new Date(time);
@@ -6,11 +12,16 @@ const monthStart = (time: number, offset = 0) => {
   return date.getTime();
 };
 
-export const distanceSeries = (runs: RunDistance[], year?: string) => {
+export const distanceSeries = (
+  activities: readonly ActivityDistance[],
+  year?: string
+) => {
   const yearStart = year ? Date.parse(`${year}-01-01`) : -Infinity;
   const yearEnd = year ? monthStart(yearStart, 12) : Infinity;
   const metersByDay = new Map<number, number>();
-  for (const { start_date_local, distance } of runs) {
+  for (const activity of activities) {
+    if (activity.type !== 'Run' && !isTreadmillRun(activity)) continue;
+    const { start_date_local, distance } = activity;
     const day = Date.parse(start_date_local?.slice(0, 10));
     if (
       day >= yearStart &&

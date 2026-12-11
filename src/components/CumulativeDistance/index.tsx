@@ -206,13 +206,16 @@ const DistanceChart = ({
 };
 
 const CumulativeDistance = ({
-  runs,
+  activities,
   year,
 }: {
-  runs: Parameters<typeof distanceSeries>[0];
+  activities: Parameters<typeof distanceSeries>[0];
   year?: string;
 }) => {
-  const series = useMemo(() => distanceSeries(runs, year), [runs, year]);
+  const series = useMemo(
+    () => distanceSeries(activities, year),
+    [activities, year]
+  );
   const { locale } = useLocale();
   const title =
     locale === 'zh'

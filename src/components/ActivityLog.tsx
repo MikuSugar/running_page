@@ -268,7 +268,7 @@ export function ActivityLog({
               <th className="pb-3 font-medium">{t('name')}</th>
               <th className="pb-3 font-medium">{t('distance')}</th>
               <th className="pb-3 font-medium">{t('duration')}</th>
-              <th className="pr-4 pb-3 text-right font-medium whitespace-nowrap">
+              <th className="pb-3 font-medium whitespace-nowrap">
                 {t('calories')}
               </th>
               <th className="pb-3 font-medium">{t('pace')}</th>
@@ -331,7 +331,7 @@ export function ActivityLog({
                 <td className="py-3 text-[var(--color-muted)]">
                   {formatDuration(a.moving_time)}
                 </td>
-                <td className="py-3 pr-4 text-right text-[var(--color-muted)] tabular-nums">
+                <td className="py-3 text-[var(--color-muted)] tabular-nums">
                   {a.calories == null ? '—' : calorieFormat.format(a.calories)}
                 </td>
                 <td className="py-3 text-[var(--color-muted)]">

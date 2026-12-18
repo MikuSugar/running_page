@@ -35,6 +35,7 @@ on:
       - run_page/oppo_sync.py
       - run_page/generator/**
       - run_page/route_processor.py
+      - run_page/fill_location.py
       - run_page/health_auto_export*.py
       - run_page/route_review.py
       - run_page/bark_notify.py
@@ -312,6 +313,10 @@ jobs:
         if: env.RUN_TYPE == 'db_updater'
         run: |
           python run_page/db_updater.py
+
+      - name: Fill missing locations from routes
+        if: env.RUN_TYPE != 'pass' && !inputs.hae_drive_preview
+        run: python run_page/fill_location.py --apply
 
       - name: Review GPS routes
         id: route_review

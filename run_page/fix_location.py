@@ -18,6 +18,7 @@ import polyline
 from generator.db import Activity, init_db
 from geopy.exc import GeocoderServiceError, GeocoderTimedOut
 from geopy.geocoders import Nominatim
+from sqlalchemy import or_
 
 # Initialize geocoder
 geocoder = Nominatim(user_agent="running_page_location_fix")
@@ -163,8 +164,12 @@ def fix_locations(session, dry_run=False, limit=None):
     query = session.query(Activity).filter(
         (Activity.location_country == "China")
         | (
-            (Activity.location_country.is_(None))
-            & (Activity.summary_polyline.isnot(None))
+            or_(
+                Activity.location_country.is_(None),
+                Activity.location_country == "",
+            )
+            & Activity.summary_polyline.isnot(None)
+            & (Activity.summary_polyline != "")
         )
     )
 

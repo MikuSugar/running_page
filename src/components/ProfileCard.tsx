@@ -53,7 +53,10 @@ export const ProfileCard = memo(function ProfileCard({
   const metrics = [
     {
       label: zh ? '累计里程' : 'Distance',
-      value: Math.round(totalDistance / 1000).toLocaleString(locale),
+      value: (totalDistance / 1000).toLocaleString(locale, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }),
       unit: 'km',
     },
     {

@@ -16,7 +16,7 @@ import {
   getActivityData,
 } from '@/hooks/useActivities';
 import { useTheme } from '@/hooks/useTheme';
-import { useLocale } from '@/hooks/useLocale';
+import { LoadingIndicator } from '@/components/LoadingIndicator';
 import type { Page } from '@/components/Header';
 import CumulativeDistance from '@/components/CumulativeDistance';
 import { Header } from '@/components/Header';
@@ -52,7 +52,6 @@ function Dashboard() {
   const routeSectionRef = useRef<HTMLDivElement>(null);
   const activities = getActivityData() as Activity[];
   const { dark, toggle } = useTheme();
-  const { t } = useLocale();
   const [filter] = useState('all' as const);
   const [year, setYear] = useState<number | null>(null);
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(
@@ -136,11 +135,8 @@ function Dashboard() {
 
       <Suspense
         fallback={
-          <main
-            className="mx-auto flex min-h-[60vh] max-w-[1400px] items-center justify-center p-6 text-sm text-[var(--color-muted)]"
-            role="status"
-          >
-            {t('loading')}
+          <main className="grid min-h-[60vh] place-items-center">
+            <LoadingIndicator />
           </main>
         }
       >

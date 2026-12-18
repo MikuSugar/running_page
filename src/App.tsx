@@ -4,7 +4,7 @@ import {
   type ComponentType,
   type LazyExoticComponent,
 } from 'react';
-import { LocaleProvider, useLocale } from './hooks/useLocale';
+import { LocaleProvider } from './hooks/useLocale';
 import { THEME_PRESET } from './config';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ThemeProvider } from './core/theme';
@@ -19,32 +19,13 @@ const themes: Record<string, LazyExoticComponent<ComponentType>> = {
 
 const ThemeComponent = themes[THEME_PRESET] ?? themes.dashboard;
 
-function AppLoading() {
-  const { t } = useLocale();
-  return (
-    <div
-      style={{
-        display: 'flex',
-        minHeight: '100vh',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: '#8b949e',
-        fontSize: '0.875rem',
-        fontFamily:
-          "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-      }}
-    >
-      {t('loading')}
-    </div>
-  );
-}
-
 export default function App() {
   return (
     <ThemeProvider>
       <LocaleProvider>
         <ErrorBoundary>
-          <Suspense fallback={<AppLoading />}>
+          {/* The inline loader in index.html stays visible until #root has content. */}
+          <Suspense fallback={null}>
             <ThemeComponent />
           </Suspense>
         </ErrorBoundary>

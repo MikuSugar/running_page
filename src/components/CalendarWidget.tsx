@@ -1,5 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { Activity } from '../types';
+import {
+  activityDisplayName,
+  isTreadmillRun,
+  sportTypeForActivity,
+} from '../core/sports';
 import { formatDistance } from '../hooks/useActivities';
 import { useLocale } from '../hooks/useLocale';
 
@@ -9,12 +14,34 @@ interface CalendarWidgetProps {
   onSelectActivity: (activity: Activity | null) => void;
 }
 
+function totalCalories(activities: Activity[]) {
+  let total: number | null = null;
+  for (const { calories } of activities) {
+    if (calories != null) total = (total ?? 0) + calories;
+  }
+  return total === null ? null : Math.round(total);
+}
+
+// On mixed days keep each unit tied to its own activities.
+function calendarValues(activities: Activity[]) {
+  const training: Activity[] = [];
+  let meters: number | null = null;
+  for (const activity of activities) {
+    if (sportTypeForActivity(activity) === 'Training') training.push(activity);
+    else meters = (meters ?? 0) + activity.distance;
+  }
+  const values: string[] = [];
+  if (meters !== null) values.push(`${(meters / 1000).toFixed(1)} km`);
+  if (training.length) values.push(`${totalCalories(training) ?? '—'} kcal`);
+  return values;
+}
+
 export function CalendarWidget({
   activities,
   selectedActivity,
   onSelectActivity,
 }: CalendarWidgetProps) {
-  const { locale } = useLocale();
+  const { locale, t } = useLocale();
   const zh = locale === 'zh';
   const [today] = useState(() => new Date());
   const latest = useMemo(
@@ -64,6 +91,7 @@ export function CalendarWidget({
   }, [activities, year, monthIndex]);
   const monthActivities = [...byDay.values()].flat();
   const distance = monthActivities.reduce((sum, a) => sum + a.distance, 0);
+  const calories = totalCalories(monthActivities);
   const offset = (month.getDay() + 6) % 7;
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
   const dayActivities = day === null ? [] : (byDay.get(day) ?? []);
@@ -82,10 +110,26 @@ export function CalendarWidget({
   return (
     <section
       aria-label={zh ? '活动日历' : 'Activity calendar'}
-      className="diary-panel w-full min-w-0 p-4"
+      className="diary-panel activity-calendar w-full min-w-0 p-4"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{monthLabel}</h2>
+      <div className="mb-2 flex flex-wrap items-center gap-x-2">
+        <h2 className="mr-auto text-base font-semibold">{monthLabel}</h2>
+        <div className="calendar-shortcuts flex items-center gap-1 text-xs text-[var(--color-muted)]">
+          <button
+            className="rounded px-1 hover:bg-[var(--color-bg)]"
+            onClick={() => goToDate(today)}
+          >
+            {zh ? '本月' : 'This month'}
+          </button>
+          {latest && (
+            <button
+              className="rounded px-1 hover:bg-[var(--color-bg)]"
+              onClick={() => goToDate(new Date(latest))}
+            >
+              {zh ? '最近活动' : 'Latest'}
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-1">
           <button
             className="rounded px-2 text-sm"
@@ -103,27 +147,19 @@ export function CalendarWidget({
           </button>
         </div>
       </div>
-      <div className="mb-3 flex items-center gap-2 text-xs text-[var(--color-muted)]">
-        <span className="mr-auto">
-          {monthActivities.length} {zh ? '次活动' : 'activities'} ·{' '}
-          {formatDistance(distance)} km
+      <div className="calendar-totals mb-4 flex items-baseline justify-between text-xs text-[var(--color-muted)]">
+        <span>
+          <strong>{monthActivities.length}</strong>{' '}
+          {zh ? '次活动' : 'activities'}
         </span>
-        <button
-          className="rounded px-2 hover:bg-[var(--color-bg)]"
-          onClick={() => goToDate(today)}
-        >
-          {zh ? '本月' : 'This month'}
-        </button>
-        {latest && (
-          <button
-            className="rounded px-2 hover:bg-[var(--color-bg)]"
-            onClick={() => goToDate(new Date(latest))}
-          >
-            {zh ? '最近活动' : 'Latest'}
-          </button>
-        )}
+        <span>
+          <strong>{formatDistance(distance)}</strong> km
+        </span>
+        <span>
+          <strong>{calories?.toLocaleString(locale) ?? '—'}</strong> kcal
+        </span>
       </div>
-      <div className="mb-1 grid grid-cols-7 text-center text-xs text-[var(--color-muted)]">
+      <div className="calendar-weekdays mb-1 grid grid-cols-7 text-center text-xs text-[var(--color-muted)]">
         {(zh
           ? ['一', '二', '三', '四', '五', '六', '日']
           : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -131,32 +167,31 @@ export function CalendarWidget({
           <span key={label}>{label}</span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1">
-        {Array.from({ length: 42 }, (_, i) => {
+      <div className="calendar-grid grid grid-cols-7 gap-1">
+        {Array.from({ length: offset + daysInMonth }, (_, i) => {
           const number = i - offset + 1;
-          if (number < 1 || number > daysInMonth)
-            return <span key={i} className="h-9" />;
+          if (number < 1) return <span key={i} />;
           const list = byDay.get(number) ?? [];
-          const km = list.reduce((sum, a) => sum + a.distance, 0) / 1000;
+          const values = calendarValues(list);
           return (
             <button
               key={i}
               type="button"
               disabled={!list.length}
               aria-pressed={day === number}
-              aria-label={`${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(number).padStart(2, '0')} · ${list.length} ${zh ? '次活动' : 'activities'} · ${km.toFixed(1)} km`}
-              className={`calendar-day relative flex h-9 flex-col items-center justify-center rounded-md text-xs ${list.length ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)] hover:bg-[var(--color-accent)]/30' : 'text-[var(--color-muted)]'} ${day === number ? 'ring-2 ring-[var(--color-accent)]' : ''}`}
+              aria-label={`${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(number).padStart(2, '0')} · ${list.length} ${zh ? '次活动' : 'activities'}${values.length ? ' · ' + values.join(' · ') : ''}`}
+              className={`calendar-day flex min-h-11 min-w-0 flex-col items-center justify-center rounded-md text-xs ${list.length ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)] hover:bg-[var(--color-accent)]/30' : 'text-[var(--color-muted)]'} ${day === number ? 'ring-2 ring-[var(--color-accent)]' : ''}`}
               onClick={() => {
                 setDay(number);
                 if (list.length === 1) onSelectActivity(list[0]);
               }}
             >
               <span>{number}</span>
-              {list.length > 0 && (
-                <span className="text-[9px] leading-tight">
-                  {km.toFixed(1)}k
+              {values.map((value) => (
+                <span className="calendar-value" key={value}>
+                  {value}
                 </span>
-              )}
+              ))}
             </button>
           );
         })}
@@ -175,10 +210,19 @@ export function CalendarWidget({
               onClick={() => onSelectActivity(activity)}
             >
               <span className="min-w-0 truncate">
-                {activity.start_date_local.slice(11, 16)} · {activity.name}
+                {activity.start_date_local.slice(11, 16)} ·{' '}
+                {activityDisplayName(
+                  activity,
+                  locale,
+                  isTreadmillRun(activity)
+                    ? t('treadmill')
+                    : activity.type === 'Run'
+                      ? t('outdoorRun')
+                      : undefined
+                )}
               </span>
               <span className="shrink-0 font-mono">
-                {(activity.distance / 1000).toFixed(1)} km
+                {calendarValues([activity])}
               </span>
             </button>
           ))}

@@ -25,6 +25,7 @@
               : 'light';
           }
           var root = document.documentElement;
+          if (localStorage.getItem('locale') === 'en') root.lang = 'en';
           root.classList.remove('light', 'dark');
           root.classList.add(theme);
           root.setAttribute('data-theme', theme);
@@ -51,6 +52,166 @@
         font-family:
           -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       }
+
+      /* Paint before the entry bundle arrives. Keep the same pulse while
+         React suspends on the theme and the activity data. */
+      #boot {
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+      #root:not(:empty) + #boot,
+      html:lang(en) #boot [lang='zh'],
+      html:not(:lang(en)) #boot [lang='en'] {
+        display: none;
+      }
+      .diary-loading {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 18px;
+        color: #536274;
+        font:
+          500 14px/20px -apple-system,
+          BlinkMacSystemFont,
+          system-ui,
+          sans-serif;
+        letter-spacing: 0.025em;
+      }
+      .diary-pulse {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        width: 84px;
+        height: 84px;
+        border-radius: 50%;
+        color: #009c93;
+        background:
+          linear-gradient(145deg, #fffe, transparent 62%, #fff9),
+          linear-gradient(45deg, #b0f0ec, #e4f6ff 56%, #ffe2f0);
+        box-shadow:
+          inset 0 2px 2px #fff,
+          inset 0 -2px 3px #345a801a,
+          0 0 0 1px #14375a0d,
+          0 8px 22px #24496914,
+          -24px 10px 64px #32dacf35,
+          24px -10px 64px #ff90be30;
+      }
+      .dark .diary-loading {
+        color: #b4c0d0;
+      }
+      .dark .diary-pulse {
+        color: #66f3e2;
+        background:
+          linear-gradient(145deg, #ffffff36, transparent 58%),
+          linear-gradient(45deg, #13464e, #16283d 56%, #47324e);
+        box-shadow:
+          inset 0 1px 1px #fff8,
+          inset 0 -1px 2px #ffffff26,
+          0 8px 22px #0003,
+          -24px 10px 64px #00c6c833,
+          24px -10px 64px #ed609926;
+      }
+      .diary-pulse::before {
+        content: '';
+        position: absolute;
+        inset: 4px;
+        border-radius: inherit;
+        background: conic-gradient(
+          transparent 35%,
+          currentColor 95%,
+          transparent
+        );
+        --ring: radial-gradient(
+          closest-side,
+          transparent 93%,
+          black 96% 98%,
+          transparent
+        );
+        -webkit-mask: var(--ring);
+        mask: var(--ring);
+      }
+      .diary-pulse i {
+        width: 4px;
+        height: 7px;
+        border-radius: 4px;
+        background: currentColor;
+      }
+      .diary-pulse i:nth-child(2) {
+        height: 17px;
+        --phase: 1;
+      }
+      .diary-pulse i:nth-child(3) {
+        height: 30px;
+        --phase: 2;
+      }
+      .diary-pulse i:nth-child(4) {
+        height: 12px;
+        --phase: 3;
+      }
+      .diary-pulse i:nth-child(5) {
+        height: 24px;
+        --phase: 4;
+      }
+      .diary-pulse i:nth-child(6) {
+        height: 14px;
+        --phase: 5;
+      }
+      .diary-pulse i:last-child {
+        color: #ff719f;
+        --phase: 6;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .diary-loading {
+          animation: diary-appear 180ms 120ms backwards;
+        }
+        .diary-pulse::before {
+          animation: diary-orbit 1.6s linear infinite;
+        }
+        .diary-pulse i {
+          animation: diary-beat 1.6s ease-in-out infinite;
+          animation-delay: calc(-1.6s + var(--phase, 0) * 85ms);
+        }
+      }
+      @keyframes diary-appear {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes diary-orbit {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @keyframes diary-beat {
+        0%,
+        58%,
+        100% {
+          transform: scaleY(0.68);
+        }
+        18% {
+          transform: scaleY(1.16);
+        }
+        36% {
+          transform: scaleY(0.58);
+        }
+        46% {
+          transform: scaleY(0.86);
+        }
+      }
+      @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+        .diary-loading .diary-pulse {
+          background: var(--boot-bg);
+          color: inherit;
+          box-shadow: 0 0 0 1px currentColor;
+        }
+      }
+      @media (forced-colors: active) {
+        .diary-pulse i {
+          background: CanvasText;
+        }
+      }
     </style>
     <link rel="icon" type="image/webp" href="./assets/miku/logo.webp" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -58,6 +219,13 @@
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot" class="diary-loading" role="status">
+      <span class="diary-pulse" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </span>
+      <span lang="zh">加载中…</span>
+      <span lang="en">Loading…</span>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

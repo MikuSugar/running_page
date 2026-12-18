@@ -436,8 +436,43 @@ body {
 }
 
 .dashboard .heatmap-card,
+.dashboard .activity-calendar,
 .dashboard .activity-log-card {
   container-type: inline-size;
+}
+.calendar-totals strong {
+  color: var(--color-text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.calendar-value {
+  font-size: clamp(9px, 2.9cqi, 11px);
+  line-height: 1.18;
+  letter-spacing: -0.035em;
+}
+@container (max-width: 23.5rem) {
+  .calendar-shortcuts:lang(en) {
+    order: 1;
+    width: 100%;
+  }
+}
+@container (max-width: 20rem) {
+  .calendar-shortcuts {
+    order: 1;
+    width: 100%;
+  }
+  .calendar-grid {
+    gap: 2px;
+  }
+}
+@container (max-width: 17rem) {
+  .calendar-grid,
+  .calendar-weekdays {
+    margin-inline: -0.5rem;
+  }
+  .calendar-value {
+    word-spacing: -1px;
+  }
 }
 .heatmap-scroll-hint,
 .table-scroll-hint {
@@ -630,9 +665,6 @@ body {
   }
   .heatmap-year-row {
     min-width: 64rem;
-  }
-  .calendar-day {
-    height: 2.75rem;
   }
   .track-heading {
     flex-wrap: wrap;

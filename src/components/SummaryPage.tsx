@@ -28,8 +28,7 @@ import {
 
 const control =
   'rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-2 text-sm text-[var(--color-text)]';
-const panel =
-  'rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-5 sm:p-6';
+const panel = 'diary-panel p-5 sm:p-6';
 const number = (value: number) =>
   value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const duration = (seconds: number) =>
@@ -129,8 +128,10 @@ function SummaryCard({
       <dl className="my-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
         {metrics.map(([name, value]) => (
           <div key={name}>
-            <dt className="text-xs text-[var(--color-muted)]">{name}</dt>
-            <dd className="mt-1 text-sm font-medium tabular-nums">{value}</dd>
+            <dt className="text-[13px] text-[var(--color-muted)]">{name}</dt>
+            <dd className="mt-1 text-base font-semibold tabular-nums">
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -173,7 +174,7 @@ function SummaryCard({
               <Bar
                 dataKey="value"
                 name={unit}
-                fill="var(--color-accent)"
+                fill="var(--chart-teal)"
                 radius={[3, 3, 0, 0]}
                 maxBarSize={32}
                 isAnimationActive={false}
@@ -181,7 +182,7 @@ function SummaryCard({
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-1 text-right text-xs text-[var(--color-muted)]">
+        <p className="mt-1 text-right text-[13px] text-[var(--color-muted)]">
           {chartUnit} · {unit}
         </p>
       </div>
@@ -275,7 +276,7 @@ export function SummaryPage({
           </div>
         </div>
         <div className="flex flex-wrap gap-2 sm:gap-3">
-          <label className="text-xs text-[var(--color-muted)]">
+          <label className="text-[13px] text-[var(--color-muted)]">
             {zh ? '运动类型' : 'Sport'}
             <select
               aria-label={zh ? '运动类型' : 'Sport'}
@@ -294,7 +295,7 @@ export function SummaryPage({
               ))}
             </select>
           </label>
-          <label className="text-xs text-[var(--color-muted)]">
+          <label className="text-[13px] text-[var(--color-muted)]">
             {zh ? '年份' : 'Year'}
             <select
               aria-label={zh ? '汇总年份' : 'Summary year'}
@@ -317,7 +318,7 @@ export function SummaryPage({
         <div
           role="group"
           aria-label={zh ? '汇总周期' : 'Summary period'}
-          className="flex w-full flex-wrap gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-1 sm:w-auto"
+          className="summary-periods flex w-full flex-wrap gap-1 rounded-full bg-[var(--color-border)] p-1 sm:w-auto"
         >
           {periods.map(([value, label]) => (
             <button
@@ -328,7 +329,7 @@ export function SummaryPage({
                 setPeriod(value);
                 setLimit(12);
               }}
-              className={`flex-auto rounded-lg px-2 py-3 text-sm sm:flex-none sm:px-4 sm:py-2 ${period === value ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
+              className={`flex-auto rounded-full px-2 py-2 text-sm sm:flex-none sm:px-5 ${period === value ? 'bg-[var(--color-card)] font-semibold text-[var(--color-accent)] shadow-sm' : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
             >
               {label}
             </button>

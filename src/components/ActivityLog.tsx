@@ -40,8 +40,57 @@ function filterButtonClass(active: boolean): string {
   return `rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap ${
     active
       ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
-      : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'
+      : 'bg-[var(--color-bg)] text-[var(--color-muted)] hover:text-[var(--color-text)]'
   }`;
+}
+
+function LogFilter<T extends string | number>({
+  label,
+  options,
+  value,
+  format,
+  onChange,
+}: {
+  label: string;
+  options: readonly T[];
+  value: T;
+  format: (option: T) => string;
+  onChange: (option: T) => void;
+}) {
+  return (
+    <div className="log-filter">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) =>
+          onChange(options[event.currentTarget.selectedIndex])
+        }
+      >
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {format(option)}
+          </option>
+        ))}
+      </select>
+      <div
+        role="group"
+        aria-label={label}
+        className="flex flex-wrap items-center gap-2"
+      >
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={option === value}
+            onClick={() => onChange(option)}
+            className={filterButtonClass(option === value)}
+          >
+            {format(option)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function logSportForActivity(activity: Activity): LogSport {
@@ -130,12 +179,9 @@ export function ActivityLog({
     .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
     .map((activity) => {
       const sport = logSportForActivity(activity);
-      const label = sportLabel(sport);
-      const name = activityDisplayName(activity, locale, label);
       return {
         activity,
-        label,
-        name,
+        name: activityDisplayName(activity, locale, sportLabel(sport)),
         icon: sports[sport === 'Treadmill' ? 'Run' : sport].icon,
       };
     });
@@ -144,7 +190,7 @@ export function ActivityLog({
     <div
       aria-label={t('activityLog')}
       role="region"
-      className="activity-log-card rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4 sm:p-6"
+      className="activity-log-card diary-panel p-4 sm:p-6"
     >
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -189,68 +235,50 @@ export function ActivityLog({
         ))}
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-x-5 gap-y-3">
-        <div
-          role="group"
-          aria-label={locale === 'zh' ? '距离筛选' : 'Distance filter'}
-          className="flex flex-wrap items-center gap-2"
-        >
-          {logDistances.map((km) => (
-            <button
-              key={km}
-              aria-pressed={distFilter === km}
-              onClick={() => {
-                onSelectActivity?.(null);
-                setDistFilter(km);
-                setPage(0);
-              }}
-              className={filterButtonClass(distFilter === km)}
-            >
-              {km === 0 ? t('all') : `${km}km+`}
-            </button>
-          ))}
-        </div>
-        <div
-          role="group"
-          aria-label={t('calorieFilter')}
-          className="flex flex-wrap items-center gap-2"
-        >
-          {logCalories.map((kcal) => (
-            <button
-              key={kcal}
-              aria-pressed={calorieFilter === kcal}
-              onClick={() => {
-                onSelectActivity?.(null);
-                setCalorieFilter(kcal);
-                setPage(0);
-              }}
-              className={filterButtonClass(calorieFilter === kcal)}
-            >
-              {kcal === 0 ? t('allCalories') : `≥${kcal} ${t('calorieUnit')}`}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div
-        role="group"
-        aria-label={locale === 'zh' ? '类型筛选' : 'Activity type filter'}
-        className="mb-5 flex flex-wrap items-center gap-2"
-      >
-        {(['all', ...logSports] as const).map((sport) => (
-          <button
-            key={sport}
-            aria-pressed={typeFilter === sport}
-            onClick={() => {
-              onSelectActivity?.(null);
-              setTypeFilter(sport);
-              setPage(0);
-            }}
-            className={filterButtonClass(typeFilter === sport)}
-          >
-            {sport === 'all' ? t('allActivityTypes') : sportLabel(sport)}
-          </button>
-        ))}
+      <div className="log-filters mb-5 flex flex-wrap gap-x-5 gap-y-3">
+        <LogFilter
+          label={locale === 'zh' ? '距离筛选' : 'Distance filter'}
+          options={logDistances}
+          value={distFilter}
+          format={(km) =>
+            km === 0
+              ? locale === 'zh'
+                ? '全部距离'
+                : 'All distances'
+              : `${km} km+`
+          }
+          onChange={(value) => {
+            onSelectActivity?.(null);
+            setDistFilter(value);
+            setPage(0);
+          }}
+        />
+        <LogFilter
+          label={t('calorieFilter')}
+          options={logCalories}
+          value={calorieFilter}
+          format={(kcal) =>
+            kcal === 0 ? t('allCalories') : `≥${kcal} ${t('calorieUnit')}`
+          }
+          onChange={(value) => {
+            onSelectActivity?.(null);
+            setCalorieFilter(value);
+            setPage(0);
+          }}
+        />
+        <LogFilter
+          label={locale === 'zh' ? '类型筛选' : 'Activity type filter'}
+          options={['all', ...logSports] as const}
+          value={typeFilter}
+          format={(sport) =>
+            sport === 'all' ? t('allActivityTypes') : sportLabel(sport)
+          }
+          onChange={(value) => {
+            onSelectActivity?.(null);
+            setTypeFilter(value);
+            setPage(0);
+          }}
+        />
       </div>
 
       <p className="table-scroll-hint mb-2 text-xs text-[var(--color-muted)]">
@@ -264,7 +292,6 @@ export function ActivityLog({
           <thead>
             <tr className="border-b border-[var(--color-border)] text-left text-[var(--color-muted)]">
               <th className="pb-3 font-medium">{t('date')}</th>
-              <th className="pb-3 font-medium">{t('type')}</th>
               <th className="pb-3 font-medium">{t('name')}</th>
               <th className="pb-3 font-medium">{t('distance')}</th>
               <th className="pb-3 font-medium">{t('duration')}</th>
@@ -279,7 +306,7 @@ export function ActivityLog({
             {!pageData.length && (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={7}
                   className="py-10 text-center text-[var(--color-muted)]"
                 >
                   {locale === 'zh'
@@ -288,7 +315,7 @@ export function ActivityLog({
                 </td>
               </tr>
             )}
-            {pageData.map(({ activity: a, label, name, icon }) => (
+            {pageData.map(({ activity: a, name, icon }) => (
               <tr
                 key={a.run_id}
                 tabIndex={onSelectActivity ? 0 : undefined}
@@ -313,15 +340,17 @@ export function ActivityLog({
                 }`}
               >
                 <td className="py-3 text-[var(--color-muted)]">
-                  {a.start_date_local.slice(0, 16).replace('T', ' ')}
-                </td>
-                <td className="py-3">
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[var(--color-muted)]">
-                    <span aria-hidden="true">{icon}</span>
-                    {label}
+                  {a.start_date_local.slice(0, 10)}{' '}
+                  <span className="log-time">
+                    {a.start_date_local.slice(11, 16)}
                   </span>
                 </td>
-                <td className="py-3">{name}</td>
+                <td className="py-3">
+                  <span className="flex items-center gap-1.5">
+                    <span aria-hidden="true">{icon}</span>
+                    <span className="wrap-anywhere">{name}</span>
+                  </span>
+                </td>
                 <td className="py-3 font-mono font-medium">
                   {(a.distance / 1000).toFixed(1)}
                   <span className="ml-1 text-xs font-normal text-[var(--color-muted)]">

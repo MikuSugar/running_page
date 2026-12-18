@@ -25,7 +25,6 @@ import { ContributionHeatmap } from '@/components/ContributionHeatmap';
 import { ActivityLog } from '@/components/ActivityLog';
 import { RouteMap } from '@/components/RouteMap';
 import { CalendarWidget } from '@/components/CalendarWidget';
-import { ProfileCard } from '@/components/ProfileCard';
 import { PersonalBest } from '@/components/PersonalBest';
 import { ChinaMap } from '@/components/ChinaMap';
 import { Masthead } from './Masthead';
@@ -100,7 +99,8 @@ function Dashboard() {
       setSelectedActivity(activity);
       if (activity) {
         setSelectedProvince(null);
-        if (window.matchMedia('(max-width: 1023px)').matches) {
+        const route = routeSectionRef.current?.getBoundingClientRect();
+        if (!route || route.bottom > window.innerHeight || route.top < 80) {
           requestAnimationFrame(() =>
             routeSectionRef.current?.scrollIntoView({
               block: 'start',
@@ -166,17 +166,16 @@ function Dashboard() {
           />
         ) : (
           <main className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-6">
-            <Masthead />
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_380px]">
-              {/* Left column */}
-              <div className="min-w-0 space-y-6 overflow-hidden">
-                <StatsCards
-                  activities={filtered}
-                  allActivities={activities}
-                  year={year}
-                  filter={filter}
-                  onSelectActivity={selectActivity}
-                />
+            <Masthead dark={dark} activities={activities} />
+            <StatsCards
+              activities={filtered}
+              allActivities={activities}
+              year={year}
+              filter={filter}
+              onSelectActivity={selectActivity}
+            />
+            <div className="diary-columns">
+              <div className="diary-column">
                 <ContributionHeatmap
                   activities={activities}
                   year={heatmapYear}
@@ -203,8 +202,7 @@ function Dashboard() {
               </div>
 
               {/* Right column */}
-              <div className="flex min-w-0 flex-col gap-6 overflow-hidden">
-                <ProfileCard activities={activities} filter={filter} />
+              <div className="diary-column">
                 <ChinaMap
                   activities={filtered}
                   filter={filter}

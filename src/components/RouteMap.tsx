@@ -30,7 +30,7 @@ export function RouteMap(props: RouteMapProps) {
   }, []);
   const placeholder = (
     <div
-      className="flex h-[442px] items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-sm text-[var(--color-muted)]"
+      className="diary-panel flex h-[442px] items-center justify-center text-sm text-[var(--color-muted)]"
       role="status"
     >
       {locale === 'zh' ? '正在加载地图…' : 'Loading map…'}

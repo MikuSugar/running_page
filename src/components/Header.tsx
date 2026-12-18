@@ -1,5 +1,5 @@
 import journalMiku from '@assets/miku/journal-miku.webp';
-import siteMetadata from '../static/site-metadata';
+import { AVATAR } from '../config';
 import { useLocale } from '../hooks/useLocale';
 import { AboutDialog } from './AboutDialog';
 
@@ -15,57 +15,62 @@ interface HeaderProps {
 export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
   const { locale, setLocale, t } = useLocale();
 
-  const navItems: { label: string; page: Page }[] = [
-    { label: t('home'), page: 'home' },
-    { label: t('tracks'), page: 'tracks' },
-    { label: t('summary'), page: 'summary' },
-  ];
-
+  const paths = {
+    home: 'M3 10l9-7 9 7v9a2 2 0 0 1-2 2h-4v-8H9v8H5a2 2 0 0 1-2-2Z',
+    tracks: 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16',
+    summary: 'M4 20v-7m8 7V4m8 16V9',
+    about: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6m0-10v.3',
+  };
+  const icon = (key: keyof typeof paths) => (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={key === 'summary' ? 3 : 1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={paths[key]} />
+    </svg>
+  );
   return (
-    <header className="sticky top-0 z-50 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
-      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-1 px-2 py-2 sm:gap-4 sm:px-6">
-        {/* Logo → home */}
+    <header className="diary-header sticky top-0 z-50">
+      <div className="diary-toolbar mx-auto max-w-[1400px] px-4 sm:px-6">
         <button
           type="button"
           onClick={() => onNavigate('home')}
           aria-label={locale === 'zh' ? '回到首页' : 'Go to home'}
-          title={locale === 'zh' ? '回到首页' : 'Go to home'}
-          className="flex h-9 min-w-9 shrink-0 items-center justify-center gap-2.5 border-0 bg-transparent p-0 text-lg font-bold tracking-tight text-[var(--color-text)]"
+          className="diary-brand"
         >
           <img
-            src={siteMetadata.logo}
+            src={AVATAR}
             alt=""
-            width={34}
-            height={34}
-            className="rounded-full"
+            width={40}
+            height={40}
+            className="size-10 rounded-full object-cover"
           />
-          <span className="hidden sm:inline">MikuSugar</span>
+          MikuSugar
         </button>
-
-        {/* Right nav */}
         <nav
           aria-label={t('navigation')}
-          className="flex flex-1 items-center justify-between whitespace-nowrap sm:flex-none sm:gap-x-5 max-sm:[&>button]:h-9 max-sm:[&>button]:text-xs"
+          className="diary-nav"
+          data-page={page}
         >
-          {navItems.map((item) => (
+          {(['home', 'tracks', 'summary'] as const).map((key) => (
             <button
-              aria-current={item.page === page ? 'page' : undefined}
+              aria-current={key === page ? 'page' : undefined}
               type="button"
-              key={item.page}
-              onClick={() => onNavigate(item.page)}
-              className={`relative border-0 bg-transparent px-1 text-sm transition-colors sm:px-0 ${
-                item.page === page
-                  ? 'font-semibold text-[var(--color-accent)] after:absolute after:inset-x-1 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-current sm:after:inset-x-0'
-                  : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
-              }`}
+              key={key}
+              onClick={() => onNavigate(key)}
             >
-              {item.label}
+              {icon(key)}
+              {t(key)}
             </button>
           ))}
-          <AboutDialog
-            illustration={journalMiku}
-            className="border-0 bg-transparent px-1 text-sm text-[var(--color-muted)] transition-colors hover:text-[var(--color-text)] sm:px-0"
-          />
+          <AboutDialog illustration={journalMiku} icon={icon('about')} />
+        </nav>
+        <div className="diary-tools">
           <button
             type="button"
             aria-label={
@@ -87,7 +92,6 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
                   : 'Switch to dark mode'
             }
             onClick={toggleTheme}
-            className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--color-card)]"
           >
             {dark ? (
               <svg
@@ -124,13 +128,12 @@ export function Header({ dark, toggleTheme, page, onNavigate }: HeaderProps) {
           <button
             type="button"
             onClick={() => setLocale(locale === 'zh' ? 'en' : 'zh')}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold text-[var(--color-muted)] transition-colors hover:bg-[var(--color-card)] hover:text-[var(--color-text)]"
             aria-label={locale === 'zh' ? 'Switch to English' : '切换中文'}
             title={locale === 'zh' ? 'Switch to English' : '切换中文'}
           >
             {locale === 'zh' ? 'EN' : '中'}
           </button>
-        </nav>
+        </div>
       </div>
     </header>
   );

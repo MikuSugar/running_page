@@ -156,11 +156,11 @@ export const ChinaMap = memo(function ChinaMap({
     <div
       role="region"
       aria-label={locale === 'zh' ? '足迹地图' : 'Footprint map'}
-      className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-5"
+      className="diary-panel p-5"
     >
       {/* Header */}
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-base font-semibold">
+        <h2 className="text-lg font-semibold">
           {locale === 'zh' ? '足迹地图' : 'Footprint Map'}
         </h2>
         <div className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
@@ -199,7 +199,10 @@ export const ChinaMap = memo(function ChinaMap({
       </div>
 
       {/* SVG Map — aspect-ratio wrapper prevents stretching */}
-      <div className="relative" style={{ aspectRatio: `${SVG_W} / ${SVG_H}` }}>
+      <div
+        className="relative mx-auto max-w-[330px]"
+        style={{ aspectRatio: `${SVG_W} / ${SVG_H}` }}
+      >
         <svg
           key={filter}
           role="group"
@@ -231,8 +234,7 @@ export const ChinaMap = memo(function ChinaMap({
                 fill =
                   'color-mix(in srgb, var(--color-accent) 25%, transparent)';
               } else {
-                fill =
-                  'color-mix(in srgb, var(--color-accent) 55%, transparent)';
+                fill = 'var(--chart-teal)';
               }
             } else {
               fill = 'var(--color-border)';
@@ -243,7 +245,7 @@ export const ChinaMap = memo(function ChinaMap({
                 key={feature.adcode}
                 d={feature.path}
                 fill={fill}
-                stroke="var(--color-bg)"
+                stroke="var(--color-card)"
                 strokeWidth="0.5"
                 className={`province-path transition-all duration-150 ${visited ? 'cursor-pointer' : 'cursor-default'}`}
                 onMouseEnter={() => setHoveredProvince(name)}

@@ -1,3 +1,4 @@
+import { LatestActivity } from './LatestActivity';
 import { memo, useState } from 'react';
 import type { Activity, SportFilter } from '../types';
 import { formatDistance, parseMovingTime } from '../hooks/useActivities';
@@ -10,9 +11,6 @@ interface StatsCardsProps {
   filter: SportFilter;
   onSelectActivity: (a: Activity) => void;
 }
-
-const statsCard =
-  'rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-5 hover:border-[var(--color-accent)]/30 hover:bg-[var(--color-accent)]/5 hover:shadow-[var(--color-accent)]/5 hover:shadow-lg';
 
 function PeriodStats({
   title,
@@ -68,10 +66,10 @@ function PeriodStats({
   return (
     <section
       aria-label={title}
-      className={`${statsCard} flex min-w-0 flex-col`}
+      className={`diary-panel stat-card ${yearly ? 'annual' : 'monthly'}`}
     >
-      <header className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)]">
-        <h2 className="flex items-center gap-1.5 font-medium">
+      <header>
+        <h2>
           <svg
             aria-hidden="true"
             className="h-3.5 w-3.5"
@@ -84,37 +82,27 @@ function PeriodStats({
           </svg>
           {title}
         </h2>
-        <time
-          dateTime={period}
-          className="rounded-md bg-[var(--color-bg)] px-1.5 py-0.5 tabular-nums"
-        >
-          {period}
+        <time dateTime={period}>
+          {yearly ? period : period.replace('-', ' / ')}
         </time>
       </header>
-      <p className="font-mono text-3xl font-bold whitespace-nowrap">
+      <p className="stat-number">
         {formatDistance(distance)}
-        <span className="ml-1 text-base font-normal text-[var(--color-muted)]">
-          km
-        </span>
+        <span>km</span>
       </p>
-      <div className="mt-1 mb-3 flex items-center justify-between gap-2 text-sm text-[var(--color-muted)] tabular-nums">
-        <span>
-          {activities.length} {unit}
-        </span>
-        <span>{(seconds / 3600).toFixed(1)}h</span>
-      </div>
-      <figure className="mt-auto rounded-lg bg-[var(--color-bg)] px-2.5 pt-2 pb-1.5">
-        <figcaption className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-[11px] font-medium text-[var(--color-muted)]">
-          <span>
-            {t(yearly ? 'activityCountByMonth' : 'activityDurationByDay')}
-          </span>
+      <p className="stat-detail">
+        {activities.length} {unit} · {(seconds / 3600).toFixed(1)} h
+      </p>
+      <figure className="mt-auto pt-3">
+        <figcaption className="mb-1 flex flex-wrap justify-between gap-1 text-xs text-[var(--color-muted)]">
+          {t(yearly ? 'activityCountByMonth' : 'activityDurationByDay')}
           {!yearly && (
-            <span className="text-[10px] font-normal tabular-nums">
+            <span>
               {t('longest')} {durationFormat.format(peak / 60)}
             </span>
           )}
         </figcaption>
-        <ol role="list" className={`flex ${yearly ? 'gap-1' : 'gap-0.5'}`}>
+        <ol role="list" className={`flex ${yearly ? 'gap-1.5' : 'gap-[3px]'}`}>
           {values.map((value, index) => {
             const dayOrMonth = index + 1;
             const date = `${period}-${String(dayOrMonth).padStart(2, '0')}`;
@@ -125,24 +113,17 @@ function PeriodStats({
             return (
               <li key={date} title={label} className="min-w-0 flex-1">
                 <span className="sr-only">{label}</span>
-                <div
-                  aria-hidden="true"
-                  className="flex h-8 items-end border-b border-[var(--color-border)]"
-                >
+                <div aria-hidden="true" className="flex h-9 items-end">
                   <div
-                    className={`min-h-px w-full rounded-t-sm ${
-                      index === currentBucket
-                        ? 'bg-[var(--color-accent)]'
-                        : value
-                          ? 'bg-[var(--color-accent)]/55'
-                          : 'bg-[var(--color-border)]'
-                    }`}
+                    className="stat-bar"
+                    data-current={index === currentBucket}
+                    data-empty={!value}
                     style={{ height: `${peak ? (value / peak) * 100 : 0}%` }}
                   />
                 </div>
-                <div aria-hidden="true" className="relative h-3.5">
+                <div aria-hidden="true" className="relative mt-1 h-4">
                   {showTick && (
-                    <span className="absolute left-1/2 -translate-x-1/2 text-[10px] text-[var(--color-muted)] tabular-nums">
+                    <span className="absolute left-1/2 -translate-x-1/2 text-[11px] text-[var(--color-muted)] tabular-nums">
                       {dayOrMonth}
                     </span>
                   )}
@@ -317,13 +298,13 @@ export const StatsCards = memo(function StatsCards({
       ? ['一', '二', '三', '四', '五', '六', '日']
       : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-  function dayColor(acts: Activity[]): string {
-    if (acts.length === 0) return '';
-    const sorted = [...acts].sort((a, b) => b.distance - a.distance);
-    const type = sorted[0].type;
-    if (type === 'Run') return '#f97316';
-    return 'var(--color-text)';
-  }
+  const latest = allActivities.reduce<Activity | null>(
+    (last, activity) =>
+      !last || activity.start_date_local > last.start_date_local
+        ? activity
+        : last,
+    null
+  );
 
   const weekDays = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(visualWeekStart.getTime() + i * 86400000);
@@ -341,7 +322,7 @@ export const StatsCards = memo(function StatsCards({
   });
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_minmax(18.5rem,1.4fr)]">
+    <div className="diary-stats">
       <PeriodStats
         title={t('yearlyStats')}
         period={String(currentYear)}
@@ -359,127 +340,62 @@ export const StatsCards = memo(function StatsCards({
         iconPath="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
       />
 
-      <div className={`${statsCard} sm:col-span-2 xl:col-span-1`}>
-        <p className="mb-2 flex items-center gap-1.5 text-xs tracking-wider text-[var(--color-muted)] uppercase">
-          <svg
-            className="h-3.5 w-3.5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"
-            />
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"
-            />
-          </svg>
-          {t('streak')}
+      <section className="diary-panel stat-card streak">
+        <header>
+          <h2>
+            <svg
+              aria-hidden="true"
+              className="h-3.5 w-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"
+              />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"
+              />
+            </svg>
+            {t('streak')}
+          </h2>
+        </header>
+        <p className="stat-number">
+          {currentStreak}
+          <span>{t('days')}</span>
+          <strong>
+            {currentWeekStreak}
+            <span>{t('weeks')}</span>
+          </strong>
         </p>
-        <div className="flex items-baseline gap-3">
-          <p className="font-mono text-3xl font-bold">
-            {currentStreak}
-            <span className="ml-1 text-base font-normal text-[var(--color-muted)]">
-              {t('days')}
-            </span>
-          </p>
-        </div>
-
-        {/* Week days visual */}
-
-        <div className="mt-3 flex items-center gap-2">
-          <div className="flex shrink-0 flex-col items-center gap-0">
-            <div className="relative h-9 w-9">
-              <svg
-                className="h-9 w-9 text-[#f97316]"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M12 23c-3.866 0-7-3.134-7-7 0-2.468 1.5-5.093 3.03-6.97.44-.54 1.47-.36 1.64.3.17.66.54 1.44 1.13 2.07.26-.94.76-2.06 1.57-3.04.81-.98 1.49-2.09 1.78-3.36.12-.53.71-.78 1.15-.46C17.09 6.46 19 9.58 19 13.5c0 5.247-3.134 9.5-7 9.5z" />
-              </svg>
-              <span className="absolute right-0 bottom-[18%] left-0 flex items-center justify-center text-[9px] leading-none font-bold text-white">
-                {currentWeekStreak}
-              </span>
-            </div>
-            <span className="-mt-0.5 text-[11px] font-medium text-[var(--color-muted)]">
-              {t('weeks')}
-            </span>
-          </div>
-          <div className="flex flex-1 items-center gap-1 sm:gap-1.5">
-            {weekDays.map((wd, i) => {
-              const isPast =
-                new Date(visualWeekStart.getTime() + i * 86400000) <= now;
-              const color = dayColor(wd.acts);
-              return (
-                <div
-                  key={wd.key}
-                  role={wd.hasActivity ? 'button' : undefined}
-                  tabIndex={wd.hasActivity ? 0 : undefined}
-                  aria-label={
-                    wd.hasActivity
-                      ? `${wd.key} · ${wd.acts.length} ${t('calendarActivities')}`
-                      : undefined
-                  }
-                  onKeyDown={(event) => {
-                    if (
-                      wd.acts.length &&
-                      (event.key === 'Enter' || event.key === ' ')
-                    ) {
-                      event.preventDefault();
-                      onSelectActivity(wd.acts[0]);
-                    }
-                  }}
-                  className={`flex flex-col items-center gap-0.5 ${wd.hasActivity ? 'cursor-pointer' : ''}`}
-                  onClick={() => {
-                    if (wd.acts.length > 0) onSelectActivity(wd.acts[0]);
-                  }}
-                >
-                  <span className="text-[9px] text-[var(--color-muted)]">
-                    {weekLabels[i]}
-                  </span>
-                  <div
-                    className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-medium transition-opacity ${
-                      wd.hasActivity
-                        ? 'text-white hover:opacity-70'
-                        : wd.isToday
-                          ? 'text-[var(--color-text)] ring-1 ring-[var(--color-text)]'
-                          : isPast
-                            ? 'bg-[var(--color-border)] text-[var(--color-muted)]'
-                            : 'text-[var(--color-muted)]'
-                    }`}
-                    style={wd.hasActivity ? { backgroundColor: color } : {}}
-                  >
-                    {wd.day}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-center gap-2 text-sm text-[var(--color-muted)]">
-          <svg
-            className="h-3.5 w-3.5 text-[var(--color-accent)]"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
-            />
-          </svg>
-          {t('longest')}: {longestStreak} {t('days')} / {longestWeekStreak}{' '}
+        <p className="stat-detail">
+          {t('longest')} {longestStreak} {t('days')} · {longestWeekStreak}{' '}
           {t('weeks')}
+        </p>
+        <div className="stat-week">
+          {weekDays.map((wd, i) => (
+            <button
+              key={wd.key}
+              type="button"
+              aria-current={wd.isToday ? 'date' : undefined}
+              disabled={!wd.hasActivity}
+              aria-label={`${wd.key} · ${wd.acts.length} ${t('calendarActivities')}`}
+              onClick={() => onSelectActivity(wd.acts[0])}
+            >
+              {weekLabels[i]}
+              <span>{wd.day}</span>
+            </button>
+          ))}
         </div>
-      </div>
+      </section>
+      {latest && (
+        <LatestActivity latest={latest} onSelectActivity={onSelectActivity} />
+      )}
     </div>
   );
 });

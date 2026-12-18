@@ -5,7 +5,6 @@ import {
   getRoute,
   hasOverviewRoute,
   RUN_ROUTE_COLOR,
-  SELECTED_ROUTE_COLOR,
 } from '../core/routeFallback';
 import type { Activity } from '../types';
 import {
@@ -15,7 +14,8 @@ import {
   formatPace,
 } from '../hooks/useActivities';
 import { useLocale } from '../hooks/useLocale';
-import tracksArt from '@assets/miku/daybreak-tracks.webp';
+import tracksArt from '@assets/miku/daybreak-masthead.webp';
+import tracksCompact from '@assets/miku/daybreak-compact.webp';
 
 type SportType = 'Run';
 const trackPlaceholders = Array.from({ length: 40 }, (_, id) => ({
@@ -91,7 +91,7 @@ const TrackThumb = memo(function TrackThumb({
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        className={`block transition-opacity ${selected ? 'opacity-100' : 'opacity-60 group-hover:opacity-100'}`}
+        className={`block transition-opacity ${selected ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}
       >
         <path
           d={path}
@@ -109,9 +109,9 @@ const TrackThumb = memo(function TrackThumb({
 function getColor(a: Activity): string {
   if (a.type === 'Run') {
     const km = a.distance / 1000;
-    return km >= 20 ? SELECTED_ROUTE_COLOR : RUN_ROUTE_COLOR;
+    return km >= 20 ? 'var(--color-run-long)' : 'var(--color-run)';
   }
-  return '#4dd2ff';
+  return 'var(--color-all)';
 }
 
 export function TracksPage({
@@ -277,7 +277,7 @@ export function TracksPage({
   return (
     <main className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-6">
       {/* Top bar: back + title */}
-      <div className="mb-5 flex items-center gap-4">
+      <div className="track-heading mb-5 flex items-center gap-4">
         <button
           onClick={onBack}
           className="flex shrink-0 items-center gap-1.5 text-sm text-[var(--color-muted)] transition-colors hover:text-[var(--color-text)]"
@@ -302,30 +302,27 @@ export function TracksPage({
           <h1 className="text-xl font-semibold">
             {locale === 'zh' ? '轨迹墙' : 'Track Wall'}
           </h1>
-          <img
-            src={tracksArt}
-            alt=""
-            width={128}
-            height={155}
-            className="diary-vignette"
-          />
         </div>
+        <picture>
+          <source media="(max-width: 42rem)" srcSet={tracksCompact} />
+          <img src={tracksArt} alt="" width={2172} height={300} />
+        </picture>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[340px_1fr]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
         {/* Left: stats + map */}
         <div
           ref={previewRef}
           className="flex scroll-mt-28 flex-col gap-4 lg:sticky lg:top-24"
         >
           {/* Stats card */}
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4">
-            <p className="mb-3 text-[10px] tracking-wider text-[var(--color-muted)] uppercase">
+          <div className="diary-panel p-4">
+            <p className="mb-3 text-xs tracking-wide text-[var(--color-muted)] uppercase">
               {selectedYear ?? (locale === 'zh' ? '全部' : 'Total')}
             </p>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-1">
+            <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="text-[10px] tracking-wider text-[var(--color-muted)] uppercase">
+                <p className="text-xs tracking-wide text-[var(--color-muted)] uppercase">
                   {locale === 'zh' ? '活动' : 'Activities'}
                 </p>
                 <p className="font-mono text-2xl font-bold text-[var(--color-accent)]">
@@ -333,7 +330,7 @@ export function TracksPage({
                 </p>
               </div>
               <div>
-                <p className="text-[10px] tracking-wider text-[var(--color-muted)] uppercase">
+                <p className="text-xs tracking-wide text-[var(--color-muted)] uppercase">
                   {locale === 'zh' ? '距离' : 'Distance'}
                 </p>
                 <p className="font-mono text-2xl font-bold">
@@ -344,7 +341,7 @@ export function TracksPage({
                 </p>
               </div>
               <div>
-                <p className="text-[10px] tracking-wider text-[var(--color-muted)] uppercase">
+                <p className="text-xs tracking-wide text-[var(--color-muted)] uppercase">
                   {locale === 'zh' ? '时间' : 'Time'}
                 </p>
                 <p className="font-mono text-lg font-bold">
@@ -354,7 +351,7 @@ export function TracksPage({
               </div>
               {avgPace > 0 && (
                 <div>
-                  <p className="text-[10px] tracking-wider text-[var(--color-muted)] uppercase">
+                  <p className="text-xs tracking-wide text-[var(--color-muted)] uppercase">
                     {locale === 'zh' ? '均配速' : 'Avg Pace'}
                   </p>
                   <p className="font-mono text-lg font-bold">
@@ -367,9 +364,9 @@ export function TracksPage({
 
           {/* Activity detail — only when a single track is selected */}
           {selectedActivity && (
-            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] px-4 py-3">
+            <div className="diary-panel px-4 py-3">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-[10px] tracking-wider text-[var(--color-muted)] uppercase">
+                <p className="text-xs tracking-wide text-[var(--color-muted)] uppercase">
                   {locale === 'zh' ? '已选记录' : 'Selected'}
                 </p>
                 <button
@@ -488,10 +485,7 @@ export function TracksPage({
 
         {/* Right: track grid with year filter inside */}
         <div className="min-w-0">
-          <div
-            ref={captureRef}
-            className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4"
-          >
+          <div ref={captureRef} className="diary-panel p-4">
             {/* Year pills + sport filter */}
             <div className="mb-4 flex flex-wrap items-center gap-1.5 border-b border-[var(--color-border)] pb-3">
               {totalYearPages > 1 && (
@@ -713,8 +707,13 @@ export function TracksPage({
                     </span>
                   </>
                 ) : null}
-                {null}
-                {null}
+                {sportFilter === null &&
+                  withPolyline.some((a) => a.type !== 'Run') && (
+                    <span className="flex items-center gap-1.5">
+                      <span className="inline-block h-0.5 w-3 rounded bg-[var(--color-all)]" />
+                      {locale === 'zh' ? '其他运动' : 'Other activities'}
+                    </span>
+                  )}
                 <div className="ml-auto flex items-center gap-1">
                   <span>
                     {clusteredTracks.length}{' '}

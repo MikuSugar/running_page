@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useLocale } from '../hooks/useLocale';
 
 const upstreamProject = 'yihong0618/running_page';
@@ -7,9 +7,11 @@ const currentProject = 'MikuSugar/running_page';
 export function AboutDialog({
   className,
   illustration,
+  icon,
 }: {
-  className: string;
+  className?: string;
   illustration?: string;
+  icon?: ReactNode;
 }) {
   const { t } = useLocale();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -44,6 +46,7 @@ export function AboutDialog({
         aria-haspopup="dialog"
         onClick={() => dialogRef.current?.showModal()}
       >
+        {icon}
         {t('about')}
       </button>
       <dialog

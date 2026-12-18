@@ -81,8 +81,12 @@ def route_verdict(activity, reviews):
 
 
 def apply_route_review(activity, reviews):
-    if route_verdict(activity, reviews) is True:
-        activity["abnormal"] = True
+    verdict = route_verdict(activity, reviews)
+    # Only a manual review of this exact route can clear a rule-based flag.
+    if verdict is True or (
+        verdict is False and reviews[str(activity["run_id"])].get("source") == "manual"
+    ):
+        activity["abnormal"] = verdict
     return activity
 
 

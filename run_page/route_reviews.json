@@ -464,6 +464,12 @@
     "route": "596321bc9e05f6fdebc34e8dbae106e3c9011e6a5aa70d418c8151637891c597",
     "type": "Walk"
   },
+  "-1664619797000": {
+    "abnormal": false,
+    "route": "3a74385272db590f7c235d2697a4f8ad315b4ecf0680421f6396526e5ccae048",
+    "source": "manual",
+    "type": "Walk"
+  },
   "-1664634613000": {
     "abnormal": false,
     "route": "a8f5a164de44cb531b5b100b78bc0fa0beaba9a5f8cbc086db04430230ba9d49",
@@ -1360,8 +1366,9 @@
     "type": "Walk"
   },
   "-1676105125000": {
-    "abnormal": true,
+    "abnormal": false,
     "route": "9f0d9cde30d1b75623bdab312b3cc1889ff2a5f303ec861d8910e1fde1078d45",
+    "source": "manual",
     "type": "Walk"
   },
   "-1676117898000": {
@@ -1485,8 +1492,9 @@
     "type": "Ride"
   },
   "-1677918364000": {
-    "abnormal": true,
+    "abnormal": false,
     "route": "38e2d8f7e8b4b358ae22cb9b90f2a34f1434dd0928128e0a4972892e33798c2a",
+    "source": "manual",
     "type": "Walk"
   },
   "-1677999602000": {
@@ -1735,8 +1743,9 @@
     "type": "Walk"
   },
   "-1681029493000": {
-    "abnormal": true,
+    "abnormal": false,
     "route": "ac487fcda8adf58237c09c593e2da1491d3fb243fd68ac00ac1bee97e63ef334",
+    "source": "manual",
     "type": "Walk"
   },
   "-1681046142000": {
@@ -1879,6 +1888,12 @@
     "route": "d8cf05486c3c7287786876dbab06a537ba241140729061af00a9816c505830fd",
     "type": "Ride"
   },
+  "-1682599096000": {
+    "abnormal": true,
+    "route": "4a20c1e1fd3c4be86e60cbd3205849e721d684edf023c8523126cc6b3ce566cb",
+    "source": "manual",
+    "type": "Walk"
+  },
   "-1682754474000": {
     "abnormal": false,
     "route": "0052788b8375c39865fb41ce666e994251b880df70b30f1b38ec2d958c045949",
@@ -1968,6 +1983,12 @@
     "abnormal": false,
     "route": "c4d6bd8c9a7ceb728fc27bce7a436669813c7a46ea4277d5f0a8ec739f234fd4",
     "type": "Walk"
+  },
+  "-1684566453000": {
+    "abnormal": false,
+    "route": "87a8fdb426b77badcd01879278c051d8da0e61f6a3526f761f878b9cec1e956b",
+    "source": "manual",
+    "type": "Hiking"
   },
   "-1684577792000": {
     "abnormal": false,
@@ -2554,6 +2575,12 @@
     "route": "fa6328b6beef69d093479a65e0acc135b207e382078eaef61d2a3198a640c982",
     "type": "Ride"
   },
+  "-1699705639000": {
+    "abnormal": false,
+    "route": "f4a3c9c4271eb3f04a67edaf0133aacbbdef12479fcaea3f911ad265c080cf19",
+    "source": "manual",
+    "type": "Walk"
+  },
   "-1699835813000": {
     "abnormal": false,
     "route": "0022d9dc9fff710dfc4c2bac7a03775aa3e3ccd71ca138f97a67a5e23ffe1b27",
@@ -2685,8 +2712,9 @@
     "type": "Walk"
   },
   "-1700985081000": {
-    "abnormal": true,
+    "abnormal": false,
     "route": "682430fdbe15cc0d3e902993ec5708882a0ba43830902ba62fcd4f75e29c4b87",
+    "source": "manual",
     "type": "Walk"
   },
   "-1701045957000": {
@@ -3130,8 +3158,9 @@
     "type": "Walk"
   },
   "-1707460914000": {
-    "abnormal": true,
+    "abnormal": false,
     "route": "09bda79abb1c5ee5ae19881327f588c439503f3d1f12a3de0b15b345aae4822e",
+    "source": "manual",
     "type": "Walk"
   },
   "-1707544687000": {
@@ -3320,8 +3349,9 @@
     "type": "Ride"
   },
   "-1710055265000": {
-    "abnormal": true,
+    "abnormal": false,
     "route": "92613e41271e71fdaa6c56fdb8a7bc1d3d75bb8917c4fbcaef1caf504ccf786a",
+    "source": "manual",
     "type": "Walk"
   },
   "-1710118904000": {
@@ -3469,6 +3499,12 @@
     "route": "cc3dbf6e30ea2639f82439066dd05af781879e93994f8889c32145ed8d1535af",
     "type": "Ride"
   },
+  "-1712210970000": {
+    "abnormal": false,
+    "route": "e39e9edacc8bbbacd7a31fe91a01a85ad40312097d7dbf73cb1df64ffc292f15",
+    "source": "manual",
+    "type": "Walk"
+  },
   "-1712299754000": {
     "abnormal": false,
     "route": "8c9125d517ebb88f54f5269c4ab86d031e4893aba502825c45a9db068acfb1a2",
@@ -3580,8 +3616,9 @@
     "type": "Ride"
   },
   "-1713685540000": {
-    "abnormal": true,
+    "abnormal": false,
     "route": "2096debfc20e406f182b2117a8ab4a848b2126c9391fd2c989adc5d818e79f2c",
+    "source": "manual",
     "type": "Walk"
   },
   "-1713747571000": {
@@ -3734,6 +3771,12 @@
     "route": "cb3b8f95dd414c3d4e7f09fe8ce6100cb3e02641d58bc089f3b27b0c6bb56428",
     "type": "Ride"
   },
+  "-1716091660000": {
+    "abnormal": false,
+    "route": "3cc30d41573d0e268f817fa9f100b7dce8211879cbcb3064f517da6692fbca24",
+    "source": "manual",
+    "type": "Hiking"
+  },
   "-1716166157000": {
     "abnormal": false,
     "route": "01be5e8065acc0ec685d104d0782df4d517fa40af181453abfb66d355cf49eab",
@@ -3827,6 +3870,7 @@
   "-1717667691000": {
     "abnormal": true,
     "route": "7dd2570179dbbf2b56ba48c7f62b850b8a0f61e845341855d25974f999a6b112",
+    "source": "manual",
     "type": "Ride"
   },
   "1710927588000": {
@@ -4516,8 +4560,9 @@
     "route": "3a5c217d0ec469d44a6ed6eeae9eb762ef03c0af4a93d2d01792df2ac43e37f4"
   },
   "9223370304320262807": {
-    "abnormal": true,
+    "abnormal": false,
     "route": "c27f9ebc3decbc06e39b82116d32aa947e2f4f01c947ae593eb46c34a5c0e246",
+    "source": "manual",
     "type": "Run"
   },
   "9223370304664882807": {
@@ -4750,14 +4795,21 @@
     "type": "Run"
   },
   "9223370312226007807": {
-    "abnormal": true,
+    "abnormal": false,
     "route": "c0c6d2c71dcd0dc5789db6f0bbe6ba86004b8b22dd67a3abaf78f0660ac4b39b",
+    "source": "manual",
     "type": "Run"
   },
   "9223370312309384807": {
     "abnormal": false,
     "route": "e06007be571374e67d8acc2e4a151344095a34d9b13b904a87da4936a8d08f6c",
     "type": "Run"
+  },
+  "9223370312385421807": {
+    "abnormal": false,
+    "route": "21067a696de10f2ebc0b1d5ddaf0daba33c7c810a484bd720474009198e0e446",
+    "source": "manual",
+    "type": "Hiking"
   },
   "9223370312484825807": {
     "abnormal": false,
@@ -4805,8 +4857,9 @@
     "type": "Run"
   },
   "9223370313435229807": {
-    "abnormal": true,
+    "abnormal": false,
     "route": "e2bc9e8e3f496d4da39574c5b19cefea704e03c878f37c5f4c3bce2527640e6a",
+    "source": "manual",
     "type": "Run"
   },
   "9223370313569276807": {
@@ -5293,6 +5346,12 @@
     "abnormal": false,
     "route": "367d2d811cc68ffe882b4c3070b7278c6be938de393d11770f1059606a2f69f2",
     "type": "Walk"
+  },
+  "9223370318410512807": {
+    "abnormal": false,
+    "route": "3d2271e8dfaf2e3beeb4f8afdff30485fcfbdcfa44143ae85c67f91d358ea034",
+    "source": "manual",
+    "type": "Ride"
   },
   "9223370318494210807": {
     "abnormal": false,

@@ -11,6 +11,25 @@ def route_modules(monkeypatch):
     return importlib.import_module("route_review"), importlib.import_module("bark_notify")
 
 
+def test_only_matching_manual_review_can_clear_rule_flag(route_modules):
+    review, _ = route_modules
+    hike = {
+        "run_id": 42,
+        "type": "Hiking",
+        "summary_polyline": polyline.encode([(30, 120), (30.001, 120), (30.002, 120)]),
+        "segments": [[0, 2]],
+        "abnormal": True,
+    }
+    reviews = {}
+    review.save_verdict(hike, reviews, False)
+    assert review.apply_route_review(hike.copy(), reviews)["abnormal"] is True
+
+    reviews["42"]["source"] = "manual"
+    assert review.apply_route_review(hike.copy(), reviews)["abnormal"] is False
+    for change in ({"segments": [[0, 1]]}, {"type": "Walk"}, {"run_id": 43}):
+        assert review.apply_route_review({**hike, **change}, reviews)["abnormal"] is True
+
+
 def test_review_and_report_all_drawable_sports(route_modules, tmp_path, monkeypatch):
     review, bark = route_modules
     activities_file = tmp_path / "activities.json"

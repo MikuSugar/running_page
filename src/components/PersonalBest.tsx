@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { Activity } from '../types';
-import { isTreadmillRun } from '../core/sports';
+import { isTreadmillRun, sportTypeForActivity } from '../core/sports';
 import { useLocale } from '../hooks/useLocale';
 import { parseMovingTime } from '../hooks/useActivities';
 
@@ -19,17 +19,24 @@ function formatTime(seconds: number): string {
 }
 
 const DISTANCES = [
-  { key: '5K', min: 4.8, max: 5.5 },
-  { key: '10K', min: 9.5, max: 11 },
-  { key: 'Half Marathon', min: 20, max: 22.5 },
-  { key: 'Marathon', min: 41, max: 44 },
+  { zh: '5 公里', en: '5K', min: 4.8, max: 5.5 },
+  { zh: '10 公里', en: '10K', min: 9.5, max: 11 },
+  { zh: '半程马拉松', en: 'Half Marathon', min: 20, max: 22.5 },
+  { zh: '全程马拉松', en: 'Marathon', min: 41, max: 44 },
 ];
+
+function longestDistance(activities: Activity[], sport: 'Hike' | 'Ride') {
+  return activities.reduce<Activity | null>((best, activity) => {
+    if (sportTypeForActivity(activity) !== sport) return best;
+    return activity.distance > (best?.distance ?? 0) ? activity : best;
+  }, null);
+}
 
 export const PersonalBest = memo(function PersonalBest({
   activities,
   onSelectActivity,
 }: PersonalBestProps) {
-  const { locale } = useLocale();
+  const { locale, t } = useLocale();
 
   // Only outdoor runs with valid GPS tracks (polyline must be substantial, not just a point)
   const runs = activities.filter(
@@ -40,22 +47,9 @@ export const PersonalBest = memo(function PersonalBest({
       a.summary_polyline.length > 20
   );
 
-  const labels: Record<string, string> =
-    locale === 'zh'
-      ? {
-          '5K': '5公里',
-          '10K': '10公里',
-          'Half Marathon': '半程马拉松',
-          Marathon: '全程马拉松',
-        }
-      : {
-          '5K': '5K',
-          '10K': '10K',
-          'Half Marathon': 'Half Marathon',
-          Marathon: 'Marathon',
-        };
-
-  const bests = DISTANCES.map(({ key, min, max }) => {
+  const runBests = DISTANCES.map((distance) => {
+    const { min, max } = distance;
+    const label = `${t('run')} · ${distance[locale]}`;
     const matching = runs.filter((a) => {
       const km = a.distance / 1000;
       if (km < min || km > max) return false;
@@ -64,14 +58,48 @@ export const PersonalBest = memo(function PersonalBest({
       const pacePerKm = time / km; // seconds per km
       return pacePerKm >= 180 && pacePerKm <= 480; // 3min/km to 8min/km
     });
-    if (matching.length === 0) return { key, activity: null, time: 0 };
+    if (matching.length === 0) return { label, activity: null, value: '--' };
     const best = matching.reduce((b, a) => {
       return parseMovingTime(a.moving_time) < parseMovingTime(b.moving_time)
         ? a
         : b;
     });
-    return { key, activity: best, time: parseMovingTime(best.moving_time) };
+    return {
+      label,
+      activity: best,
+      value: formatTime(parseMovingTime(best.moving_time)),
+    };
   });
+
+  const hike = longestDistance(activities, 'Hike');
+  const ride = longestDistance(activities, 'Ride');
+  const mostCalories = activities.reduce<Activity | null>(
+    (best, activity) =>
+      (activity.calories ?? 0) > (best?.calories ?? 0) ? activity : best,
+    null
+  );
+
+  const bests = [
+    ...runBests,
+    {
+      label: locale === 'zh' ? '单次徒步最长' : 'Longest Hike',
+      activity: hike,
+      value: hike ? `${(hike.distance / 1000).toFixed(2)} km` : '--',
+    },
+    {
+      label: locale === 'zh' ? '单次骑行最长' : 'Longest Ride',
+      activity: ride,
+      value: ride ? `${(ride.distance / 1000).toFixed(2)} km` : '--',
+    },
+    {
+      label: locale === 'zh' ? '单次消耗最大' : 'Most Calories Burned',
+      activity: mostCalories,
+      value:
+        mostCalories?.calories != null
+          ? `${Math.round(mostCalories.calories).toLocaleString(locale)} ${t('calorieUnit')}`
+          : '--',
+    },
+  ];
 
   const hasBests = bests.some((b) => b.activity !== null);
   if (!hasBests) return null;
@@ -96,25 +124,23 @@ export const PersonalBest = memo(function PersonalBest({
       </h3>
 
       <div className="divide-y divide-[var(--color-border)]">
-        {bests.map(({ key, activity, time }) => (
+        {bests.map(({ label, activity, value }) => (
           <button
             type="button"
             disabled={!activity || !onSelectActivity}
-            key={key}
-            className={`flex w-full items-center justify-between gap-3 py-2 text-left ${
+            key={label}
+            className={`flex w-full items-center justify-between gap-3 rounded-lg py-2 text-left ${
               activity
-                ? '-mx-2 cursor-pointer rounded-lg px-2 transition-colors hover:bg-[var(--color-bg)]'
+                ? 'cursor-pointer transition-colors hover:bg-[var(--color-bg)]'
                 : ''
             }`}
             onClick={() => activity && onSelectActivity?.(activity)}
           >
-            <span className="text-xs text-[var(--color-text)]">
-              {labels[key]}
-            </span>
+            <span className="text-xs text-[var(--color-text)]">{label}</span>
             <span
-              className={`font-mono text-xs font-bold ${activity ? 'text-[var(--color-accent)]' : 'text-[var(--color-muted)]'}`}
+              className={`font-mono text-xs font-bold whitespace-nowrap ${activity ? 'text-[var(--color-accent)]' : 'text-[var(--color-muted)]'}`}
             >
-              {activity ? formatTime(time) : '--'}
+              {value}
             </span>
           </button>
         ))}

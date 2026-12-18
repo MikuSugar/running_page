@@ -2774,6 +2774,11 @@
     "route": "d2d48cce740065af2b85a36c97b555850c3565c48fa0303a35c908e8215444d5",
     "type": "Ride"
   },
+  "-1702096676000": {
+    "abnormal": false,
+    "route": "368818185729b6445a3a3afb393ee39f6959721e3d16f72a59b8d9e8b6f31bc8",
+    "type": "Hiking"
+  },
   "-1702288138000": {
     "abnormal": false,
     "route": "432800ac9ff471fca8e2d715e34eda86cf56a7325ac7eeff6b57352a214a8b3b",

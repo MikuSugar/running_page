@@ -46,7 +46,7 @@ const englishProvinceNames: Record<string, string> = {
   四川省: 'Sichuan',
   贵州省: 'Guizhou',
   云南省: 'Yunnan',
-  西藏自治区: 'Tibet',
+  西藏自治区: 'Xizang',
   陕西省: 'Shaanxi',
   甘肃省: 'Gansu',
   青海省: 'Qinghai',

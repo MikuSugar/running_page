@@ -1,7 +1,16 @@
-import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  startTransition,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type maplibregl from 'maplibre-gl';
 import type { Activity } from '../types';
 import {
+  type Coordinate,
   getRoute,
   RUN_ROUTE_COLOR,
   SELECTED_ROUTE_COLOR,
@@ -9,6 +18,12 @@ import {
 import { MAPBOX_TOKEN } from '../config';
 import { useLocale } from '../hooks/useLocale';
 import { localizeCartoLabels } from './cartoLabels';
+import {
+  basemapStyle,
+  fromAMap,
+  toAMap,
+  type MapProvider,
+} from './routeBasemaps';
 import './RouteMap.css';
 
 export interface RouteMapProps {
@@ -18,11 +33,11 @@ export interface RouteMapProps {
   onClearSelection?: () => void;
 }
 
-type MapProvider = 'mapbox' | 'carto';
+type MapEngine = 'mapbox' | 'maplibre';
 const defaultProvider: MapProvider = MAPBOX_TOKEN ? 'mapbox' : 'carto';
-const mapEngines = new Map<MapProvider, Promise<typeof maplibregl>>();
+const mapEngines = new Map<MapEngine, Promise<typeof maplibregl>>();
 
-function loadMapEngine(provider: MapProvider) {
+function loadMapEngine(provider: MapEngine) {
   const cached = mapEngines.get(provider);
   if (cached) return cached;
 
@@ -61,18 +76,30 @@ export function RouteMapCanvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const styleReadyRef = useRef(false);
-  const cameraRef = useRef<maplibregl.CameraOptions | null>(null);
+  const cameraRef = useRef({
+    center: [121.4, 31.2] as Coordinate,
+    zoom: 10,
+    bearing: 0,
+    pitch: 0,
+  });
   const fittedRef = useRef<unknown>(null);
   const [provider, setProvider] = useState(defaultProvider);
-  const engine = use(loadMapEngine(provider));
+  const engine = use(
+    loadMapEngine(provider === 'mapbox' ? 'mapbox' : 'maplibre')
+  );
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     'loading'
   );
   const [retry, setRetry] = useState(0);
-  const style =
-    provider === 'mapbox'
-      ? `mapbox://styles/mapbox/${dark === false ? 'light' : 'dark'}-v11`
-      : `https://basemaps.cartocdn.com/gl/${dark === false ? 'positron' : 'dark-matter'}-gl-style/style.json`;
+  const style = useMemo(
+    () => basemapStyle(provider, dark !== false),
+    [provider, dark]
+  );
+  const providers: { id: MapProvider; label: string }[] = [
+    { id: defaultProvider, label: MAPBOX_TOKEN ? 'Mapbox' : 'CARTO' },
+    { id: 'amap', label: zh ? '高德地图' : 'AMap' },
+    { id: 'satellite', label: zh ? '卫星地图' : 'Satellite' },
+  ];
 
   const routes = useMemo(() => {
     const items = selectedActivity ? [selectedActivity] : activities;
@@ -89,21 +116,38 @@ export function RouteMapCanvas({
     });
   }, [activities, selectedActivity]);
 
+  // Keep the original routes as the fit key so switching basemaps preserves
+  // the user's zoom and pan, even when the displayed coordinates change.
+  const displayRoutes = useMemo(() => {
+    if (provider !== 'amap') return routes;
+    return routes.map((route) => ({
+      ...route,
+      geometry: {
+        ...route.geometry,
+        coordinates: route.geometry.coordinates.map((segment) =>
+          segment.map(toAMap)
+        ),
+      },
+    }));
+  }, [routes, provider]);
+
   const routeBounds = useMemo(() => {
     const bounds = new engine.LngLatBounds();
-    for (const route of routes) {
+    for (const route of displayRoutes) {
       for (const segment of route.geometry.coordinates) {
         for (const coord of segment) bounds.extend(coord);
       }
     }
     return bounds;
-  }, [engine, routes]);
+  }, [engine, displayRoutes]);
 
+  const satellite = provider === 'satellite';
+  const raster = satellite || provider === 'amap';
   const fitRoutes = useCallback(() => {
     const map = mapRef.current;
     if (!map || routeBounds.isEmpty()) return;
     map.fitBounds(routeBounds, {
-      padding: { top: 35, bottom: 35, left: 35, right: 65 },
+      padding: { top: 35, bottom: 65, left: 35, right: 65 },
       maxZoom: selectedActivity ? 16 : 13,
       duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? 0
@@ -114,12 +158,28 @@ export function RouteMapCanvas({
   const drawRoutes = useCallback(() => {
     const map = mapRef.current;
     if (!map || !styleReadyRef.current) return;
-    const data = { type: 'FeatureCollection' as const, features: routes };
+    const data = {
+      type: 'FeatureCollection' as const,
+      features: displayRoutes,
+    };
     const source = map.getSource('routes') as
       maplibregl.GeoJSONSource | undefined;
     if (source) source.setData(data);
     else {
       map.addSource('routes', { type: 'geojson', data });
+      if (raster) {
+        map.addLayer({
+          id: 'route-outline',
+          type: 'line',
+          source: 'routes',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': satellite ? '#162335' : '#ffffff',
+            'line-width': 6,
+            'line-opacity': 0.85,
+          },
+        });
+      }
       map.addLayer({
         id: 'routes',
         type: 'line',
@@ -127,22 +187,37 @@ export function RouteMapCanvas({
         layout: { 'line-cap': 'round', 'line-join': 'round' },
       });
     }
-    map.setPaintProperty('routes', 'line-color', [
-      'match',
-      ['get', 'type'],
-      'Run',
-      selectedActivity ? SELECTED_ROUTE_COLOR : RUN_ROUTE_COLOR,
-      'Ride',
-      '#3b82f6',
-      '#4dd2ff',
-    ]);
+    if (raster) {
+      map.setLayoutProperty(
+        'route-outline',
+        'visibility',
+        selectedActivity ? 'visible' : 'none'
+      );
+    }
+    map.setPaintProperty(
+      'routes',
+      'line-color',
+      satellite
+        ? '#ffdf38'
+        : raster && selectedActivity
+          ? '#e82360'
+          : [
+              'match',
+              ['get', 'type'],
+              'Run',
+              selectedActivity ? SELECTED_ROUTE_COLOR : RUN_ROUTE_COLOR,
+              'Ride',
+              '#3b82f6',
+              '#4dd2ff',
+            ]
+    );
     map.setPaintProperty('routes', 'line-width', selectedActivity ? 3.5 : 2);
     map.setPaintProperty('routes', 'line-opacity', selectedActivity ? 1 : 0.7);
     if (fittedRef.current !== routes) {
       fittedRef.current = routes;
       fitRoutes();
     }
-  }, [routes, selectedActivity, fitRoutes]);
+  }, [routes, displayRoutes, raster, satellite, selectedActivity, fitRoutes]);
 
   useEffect(() => {
     if (!containerRef.current || !panelRef.current) return;
@@ -153,9 +228,11 @@ export function RouteMapCanvas({
         language: zh ? 'zh-Hans' : 'en',
       }),
       style: { version: 8, sources: {}, layers: [] },
-      center: [121.4, 31.2],
-      zoom: 10,
       ...cameraRef.current,
+      center:
+        provider === 'amap'
+          ? toAMap(cameraRef.current.center)
+          : cameraRef.current.center,
       locale: zh
         ? {
             'Map.Title': '跑步路线地图',
@@ -176,13 +253,14 @@ export function RouteMapCanvas({
     );
     map.addControl(
       new engine.ScaleControl({ unit: 'metric', maxWidth: 90 }),
-      'bottom-left'
+      satellite ? 'top-left' : 'bottom-left'
     );
     const observer = new ResizeObserver(() => map.resize());
     observer.observe(containerRef.current);
     return () => {
+      const center = map.getCenter().toArray();
       cameraRef.current = {
-        center: map.getCenter(),
+        center: provider === 'amap' ? fromAMap(center) : center,
         zoom: map.getZoom(),
         bearing: map.getBearing(),
         pitch: map.getPitch(),
@@ -191,7 +269,7 @@ export function RouteMapCanvas({
       map.remove();
       mapRef.current = null;
     };
-  }, [engine, provider, zh]);
+  }, [engine, provider, satellite, zh]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -205,7 +283,7 @@ export function RouteMapCanvas({
           code === 403 ||
           event.error.message.includes('Mapbox access token'))
       ) {
-        setProvider('carto');
+        startTransition(() => setProvider('carto'));
       } else {
         failed = true;
         setStatus('error');
@@ -297,6 +375,14 @@ export function RouteMapCanvas({
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
+          {/* The engine's fullscreen control is recreated on basemap changes. */}
+          <button
+            type="button"
+            className="route-map-action route-map-exit"
+            onClick={() => document.exitFullscreen()}
+          >
+            {zh ? '退出全屏' : 'Exit fullscreen'}
+          </button>
           {selectedActivity && onClearSelection && (
             <button className="route-map-action" onClick={onClearSelection}>
               {zh ? '返回总览' : 'Overview'}
@@ -325,38 +411,49 @@ export function RouteMapCanvas({
         )}
       </div>
       <div className="route-map-footer">
-        <span role="status" aria-live="polite">
+        <div
+          className="route-map-providers"
+          role="group"
+          aria-label={zh ? '切换底图' : 'Basemap'}
+        >
+          {providers.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={provider === id}
+              aria-busy={provider === id && status === 'loading'}
+              onClick={() => startTransition(() => setProvider(id))}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span
+          role="status"
+          aria-live="polite"
+          className={status === 'loading' ? 'sr-only' : undefined}
+        >
           {status === 'error'
             ? zh
-              ? '底图加载失败，请重试'
+              ? '底图加载失败'
               : 'Basemap failed to load'
             : status === 'loading'
               ? zh
                 ? '正在加载地图…'
                 : 'Loading map…'
-              : provider === 'carto'
+              : provider === 'carto' && MAPBOX_TOKEN
                 ? zh
                   ? '备用底图 · CARTO'
                   : 'Alternative basemap · CARTO'
-                : zh
-                  ? '底图 · Mapbox'
-                  : 'Basemap · Mapbox'}
+                : null}
         </span>
-        {(status === 'error' || (provider === 'carto' && !!MAPBOX_TOKEN)) && (
+        {status === 'error' && (
           <button
+            type="button"
             className="route-map-action"
-            onClick={() => {
-              setProvider(defaultProvider);
-              setRetry((value) => value + 1);
-            }}
+            onClick={() => setRetry((value) => value + 1)}
           >
-            {provider === 'carto' && MAPBOX_TOKEN
-              ? zh
-                ? '重试 Mapbox'
-                : 'Retry Mapbox'
-              : zh
-                ? '重试'
-                : 'Retry'}
+            {zh ? '重试' : 'Retry'}
           </button>
         )}
       </div>

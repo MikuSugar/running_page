@@ -179,12 +179,11 @@ def judge_image(image, api_key, activity_type):
                 {"type": "text", "text": f"运动类型：{activity_type}。{PROMPT}"},
                 {"type": "image_url", "image_url": {"url": image_url}},
             ]}],
-            "temperature": 0,
-            "thinking": {"type": "disabled"},
-            "max_tokens": 64,
+            "reasoning_effort": "max",
+            "max_tokens": 384000,
             "response_format": {"type": "json_object"},
         },
-        timeout=(5, 35),
+        timeout=(5, 600),
         allow_redirects=False,
     )
     if response.status_code != 200:

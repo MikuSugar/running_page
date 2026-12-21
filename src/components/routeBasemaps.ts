@@ -16,9 +16,10 @@ export function fromAMap(point: Coordinate): Coordinate {
 
 const rasterMaps = {
   amap: {
+    // style=8 matches AMap JS API 2.0's current desktop basemap; style=7 is legacy.
     tiles: [1, 2, 3, 4].map(
       (n) =>
-        `https://webrd0${n}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}`
+        `https://webrd0${n}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}`
     ),
     attribution:
       '© <a href="https://www.amap.com/" target="_blank" rel="noopener">高德地图</a>',

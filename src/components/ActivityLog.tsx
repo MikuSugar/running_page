@@ -361,7 +361,16 @@ export function ActivityLog({
                   {formatDuration(a.moving_time)}
                 </td>
                 <td className="py-3 text-[var(--color-muted)] tabular-nums">
-                  {a.calories == null ? '—' : calorieFormat.format(a.calories)}
+                  {a.calories == null ? (
+                    '—'
+                  ) : (
+                    <>
+                      {calorieFormat.format(a.calories)}
+                      <span className="ml-1 text-xs font-normal text-[var(--color-muted)]">
+                        {t('calorieUnit')}
+                      </span>
+                    </>
+                  )}
                 </td>
                 <td className="py-3 text-[var(--color-muted)]">
                   {formatPace(a.average_speed)}

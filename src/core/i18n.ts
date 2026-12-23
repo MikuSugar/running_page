@@ -48,7 +48,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     calories: '消耗',
     calorieFilter: '消耗筛选',
     allCalories: '全部消耗',
-    calorieUnit: '千卡',
+    calorieUnit: 'kcal',
     pace: '配速',
     hr: '心率',
     page: '第',

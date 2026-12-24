@@ -87,7 +87,9 @@ function SummaryCard({
           ],
           [
             zh ? '平均距离' : 'Average distance',
-            `${number(stats.distance / stats.count / 1000)} km`,
+            stats.distanceCount
+              ? `${number(stats.averageDistance / 1000)} km`
+              : '—',
           ],
           [zh ? '累计爬升' : 'Elevation gain', `${number(stats.elevation)} m`],
         ]),

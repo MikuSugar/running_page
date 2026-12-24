@@ -1,5 +1,6 @@
 import type { Activity } from '../types';
 import { parseMovingTime } from '../hooks/useActivities';
+import { sportTypeForActivity } from '../core/sports';
 
 export type SummaryPeriod = 'year' | 'month' | 'week' | 'day' | 'life';
 
@@ -19,21 +20,38 @@ export function summaryKey(date: string, period: SummaryPeriod): string {
 }
 
 export function summarize(activities: Activity[]) {
-  const distance = activities.reduce((sum, a) => sum + a.distance, 0);
   const durations = activities.map((a) => parseMovingTime(a.moving_time));
+  const distanceActivities = activities
+    .map((activity, index) => ({ activity, duration: durations[index] }))
+    .filter(({ activity }) => sportTypeForActivity(activity) !== 'Training');
+  const distance = activities.reduce((sum, a) => sum + a.distance, 0);
+  const distanceTotal = distanceActivities.reduce(
+    (sum, { activity }) => sum + activity.distance,
+    0
+  );
+  const distanceSeconds = distanceActivities.reduce(
+    (sum, { duration }) => sum + duration,
+    0
+  );
   const seconds = durations.reduce((sum, duration) => sum + duration, 0);
   const heartRates = activities.filter((a) => (a.average_heartrate ?? 0) > 0);
-  const speeds = activities.map((a, index) => {
-    const time = durations[index];
-    return time > 0 ? a.distance / time : 0;
-  });
+  const speeds = distanceActivities.map(({ activity, duration }) =>
+    duration > 0 ? activity.distance / duration : 0
+  );
   return {
     distance,
     seconds,
     longestSeconds: Math.max(0, ...durations),
     count: activities.length,
-    speed: seconds > 0 ? distance / seconds : 0,
-    maxDistance: Math.max(0, ...activities.map((a) => a.distance)),
+    distanceCount: distanceActivities.length,
+    averageDistance: distanceActivities.length
+      ? distanceTotal / distanceActivities.length
+      : 0,
+    speed: distanceSeconds > 0 ? distanceTotal / distanceSeconds : 0,
+    maxDistance: Math.max(
+      0,
+      ...distanceActivities.map(({ activity }) => activity.distance)
+    ),
     maxSpeed: Math.max(0, ...speeds),
     elevation: activities.reduce((sum, a) => sum + (a.elevation_gain ?? 0), 0),
     heartRate: heartRates.length

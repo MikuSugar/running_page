@@ -104,6 +104,10 @@ function buildYearGrid(
     (s, a) => s + parseMovingTime(a.moving_time),
     0
   );
+  const totalCalories = yearActivities.reduce(
+    (s, a) => s + (a.calories ?? 0),
+    0
+  );
   const runs = yearActivities.filter((a) => sportTypeForActivity(a) === 'Run');
   // Average pace as distance-weighted mean speed (totalDistance / totalTime),
   // not an arithmetic mean of per-run speeds. M5 fix.
@@ -193,6 +197,7 @@ function buildYearGrid(
       count: yearActivities.length,
       distance: totalDist,
       time: totalTime,
+      calories: totalCalories,
       pace: avgPace,
     },
   };
@@ -205,6 +210,10 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
   onSelectActivity,
 }: HeatmapProps) {
   const { t, locale } = useLocale();
+  const calorieFormat = useMemo(
+    () => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }),
+    [locale]
+  );
   const allYears = useMemo(() => getAvailableYears(activities), [activities]);
   const [selectedYear, setSelectedYear] = useState<number | 'all'>(defaultYear);
   const [previousDefaultYear, setPreviousDefaultYear] = useState(defaultYear);
@@ -341,7 +350,8 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
     const count = yearData.reduce((s, d) => s + d.stats.count, 0);
     const distance = yearData.reduce((s, d) => s + d.stats.distance, 0);
     const time = yearData.reduce((s, d) => s + d.stats.time, 0);
-    return { count, distance, time };
+    const calories = yearData.reduce((s, d) => s + d.stats.calories, 0);
+    return { count, distance, time, calories };
   }, [yearData, selectedYear]);
 
   return (
@@ -542,7 +552,9 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
                 </span>
                 <span className="text-xs text-[var(--color-muted)]">
                   {stats.count} {locale === 'zh' ? '次' : 'sessions'}
+                  {` · ${(stats.time / 3600).toFixed(0)}h`}
                   {!isGym && ` · ${formatDistance(stats.distance)} km`}
+                  {` · ${calorieFormat.format(stats.calories)} kcal`}
                 </span>
               </div>
             )}
@@ -789,6 +801,22 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
                   {formatDistance(allStats.distance)} km
                 </span>
               )}
+              <span className="flex items-center gap-1 font-mono">
+                <svg
+                  className="h-3.5 w-3.5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 9c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"
+                  />
+                </svg>
+                {calorieFormat.format(allStats.calories)} kcal
+              </span>
             </div>
           )
         : yearData[0] && (
@@ -843,6 +871,22 @@ export const ContributionHeatmap = memo(function ContributionHeatmap({
                   {formatDistance(yearData[0].stats.distance)} km
                 </span>
               )}
+              <span className="flex items-center gap-1 font-mono">
+                <svg
+                  className="h-3.5 w-3.5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 9c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"
+                  />
+                </svg>
+                {calorieFormat.format(yearData[0].stats.calories)} kcal
+              </span>
               {filter === 'Run' && yearData[0].stats.pace > 0 && (
                 <span className="flex items-center gap-1 font-mono">
                   <svg

@@ -793,14 +793,6 @@ body {
   --history-ink: 100%;
   --history-tick: #08112b;
 }
-.history-label {
-  fill: var(--color-text);
-  paint-order: stroke;
-  stroke: var(--color-card);
-  stroke-width: 2px;
-  stroke-opacity: 0.75;
-  stroke-linejoin: round;
-}
 .history-detail {
   width: 46%;
 }

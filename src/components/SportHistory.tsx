@@ -1,4 +1,4 @@
-import { memo, useId, useMemo, useState } from 'react';
+import { memo, useId, useMemo, useRef, useState } from 'react';
 import {
   sports,
   sportTypeForActivity,
@@ -7,6 +7,7 @@ import {
 import { useLocale } from '../hooks/useLocale';
 import { parseMovingTime } from '../hooks/useActivities';
 import type { Activity } from '../types';
+import { exportCard } from '../utils/exportCard';
 import logo from '@assets/miku/logo.webp';
 
 const colors = {
@@ -83,6 +84,10 @@ export const SportHistory = memo(function SportHistory({
   const { locale } = useLocale();
   const zh = locale === 'zh';
   const id = useId();
+  const ringsRef = useRef<SVGGElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
   const [metric, setMetric] = useState<Metric>('time');
   const [selected, setSelected] = useState<string>();
   const years = useMemo(
@@ -91,6 +96,35 @@ export const SportHistory = memo(function SportHistory({
   );
   const current = years.find((y) => y.year === selected) ?? years[0];
   if (!activities.length) return null;
+  const exportLabel = zh ? '导出图片' : 'Export as image';
+  const handleExport = async () => {
+    const rings = ringsRef.current;
+    if (!cardRef.current || !rings || exporting || !current) return;
+    setExporting(true);
+    setExportFailed(false);
+    // html-to-image clones SVG children without resolving inherited theme variables.
+    const variables = [
+      '--color-text',
+      '--color-card',
+      '--color-accent',
+      '--history-tick',
+    ];
+    try {
+      const style = getComputedStyle(cardRef.current);
+      for (const name of variables)
+        rings.style.setProperty(name, style.getPropertyValue(name));
+      await exportCard(
+        cardRef.current,
+        `sport-history-${current.year}-${metric}.png`
+      );
+    } catch (error) {
+      console.error('Export failed:', error);
+      setExportFailed(true);
+    } finally {
+      for (const name of variables) rings.style.removeProperty(name);
+      setExporting(false);
+    }
+  };
   const width = Math.min(32, 140 / years.length);
   const format = (value: number) =>
     metric === 'time'
@@ -101,7 +135,7 @@ export const SportHistory = memo(function SportHistory({
         (metric === 'count' ? (zh ? ' 次' : '') : ' kcal');
 
   return (
-    <section className="sport-history diary-panel">
+    <section ref={cardRef} className="sport-history diary-panel">
       <div className="history-detail">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">
@@ -133,7 +167,45 @@ export const SportHistory = memo(function SportHistory({
                   {year}
                 </button>
               ))}
+              <button
+                type="button"
+                data-export-hidden
+                title={exportLabel}
+                aria-label={exportLabel}
+                aria-busy={exporting}
+                disabled={exporting}
+                onClick={handleExport}
+                className="ml-auto grid size-7 cursor-pointer place-items-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)] disabled:cursor-wait disabled:opacity-50"
+              >
+                <svg
+                  className={exporting ? 'size-4 animate-spin' : 'size-4'}
+                  aria-hidden="true"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path
+                    d={
+                      exporting
+                        ? 'M21 12a9 9 0 1 1-9-9'
+                        : 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4'
+                    }
+                  />
+                </svg>
+              </button>
             </div>
+            {exportFailed && (
+              <p
+                data-export-hidden
+                role="alert"
+                className="mt-2 text-xs text-[var(--color-run)]"
+              >
+                {zh ? '导出失败，请重试' : 'Export failed. Please retry.'}
+              </p>
+            )}
             <p className="my-4 text-2xl font-semibold">
               {format(current.total)}{' '}
               <span className="text-sm font-normal text-[var(--color-muted)]">
@@ -177,109 +249,118 @@ export const SportHistory = memo(function SportHistory({
       </div>
       {current && (
         <svg viewBox="0 0 400 400" className="history-rings" aria-hidden="true">
-          {years.map(({ year, total, segments }, index) => {
-            const radius = 190 - width * (index + 0.5);
-            const active = current.year === year;
-            return (
-              <g
-                key={year}
-                onClick={() => setSelected(year)}
-                className="cursor-pointer hover:opacity-100"
-                opacity={active ? 1 : 0.76}
-              >
-                <text
-                  x="190"
-                  y={200 - radius + 5}
-                  textAnchor="end"
-                  fontWeight="600"
-                  fontSize="14"
-                  fill={active ? 'var(--color-accent)' : 'var(--color-text)'}
+          <g ref={ringsRef}>
+            {years.map(({ year, total, segments }, index) => {
+              const radius = 190 - width * (index + 0.5);
+              const active = current.year === year;
+              return (
+                <g
+                  key={year}
+                  onClick={() => setSelected(year)}
+                  className="cursor-pointer hover:opacity-100"
+                  opacity={active ? 1 : 0.76}
                 >
-                  {year}
-                </text>
-                {segments.map(({ type, start, share, values }) => {
-                  const key = id + year + type;
-                  const label = sports[type][locale] + ' ' + percent(share);
-                  const length = radius * share * Math.PI * 1.5;
-                  const reverse = start >= 1 / 3;
-                  let pos = start;
-                  const ticks = values
-                    .slice(0, -1)
-                    .map((v) => {
-                      pos += v / total;
-                      return (
-                        'M' +
-                        point(radius - width / 2 + 1, pos) +
-                        ' L' +
-                        point(radius + width / 2 - 1, pos)
-                      );
-                    })
-                    .join('');
-                  return (
-                    <g key={type}>
-                      <defs>
-                        <radialGradient
-                          id={key}
-                          gradientUnits="userSpaceOnUse"
-                          cx="200"
-                          cy="200"
-                          r={radius + width / 2}
-                        >
-                          <stop
-                            offset={(radius - width / 2) / (radius + width / 2)}
-                            stopColor={colors[type]}
-                            stopOpacity=".42"
-                          />
-                          <stop
-                            offset={radius / (radius + width / 2)}
-                            stopColor={colors[type]}
-                          />
-                          <stop
-                            offset="1"
-                            stopColor={colors[type]}
-                            stopOpacity=".82"
-                          />
-                        </radialGradient>
-                      </defs>
-                      <path
-                        id={key + '-line'}
-                        d={
-                          reverse
-                            ? arc(radius, start + share, start)
-                            : arc(radius, start, start + share)
-                        }
-                        stroke={`url(#${key})`}
-                        strokeWidth={width - 1.5}
-                        fill="none"
-                      />
-                      <path
-                        d={ticks}
-                        stroke="var(--history-tick)"
-                        strokeOpacity=".38"
-                        strokeWidth=".85"
-                      />
-                      {width >= 20 && length > label.length * 10 + 10 && (
-                        <text
-                          className="history-label"
-                          fontSize="12"
-                          fontWeight="700"
-                          dy="4"
-                        >
-                          <textPath
-                            href={'#' + key + '-line'}
-                            textAnchor={reverse ? 'end' : 'start'}
-                            startOffset={reverse ? length - 7 : 7}
+                  <text
+                    x="190"
+                    y={200 - radius + 5}
+                    textAnchor="end"
+                    fontWeight="600"
+                    fontSize="14"
+                    fill={active ? 'var(--color-accent)' : 'var(--color-text)'}
+                  >
+                    {year}
+                  </text>
+                  {segments.map(({ type, start, share, values }) => {
+                    const key = id + year + type;
+                    const label = sports[type][locale] + ' ' + percent(share);
+                    const length = radius * share * Math.PI * 1.5;
+                    const reverse = start >= 1 / 3;
+                    let pos = start;
+                    const ticks = values
+                      .slice(0, -1)
+                      .map((v) => {
+                        pos += v / total;
+                        return (
+                          'M' +
+                          point(radius - width / 2 + 1, pos) +
+                          ' L' +
+                          point(radius + width / 2 - 1, pos)
+                        );
+                      })
+                      .join('');
+                    return (
+                      <g key={type}>
+                        <defs>
+                          <radialGradient
+                            id={key}
+                            gradientUnits="userSpaceOnUse"
+                            cx="200"
+                            cy="200"
+                            r={radius + width / 2}
                           >
-                            {label}
-                          </textPath>
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-              </g>
-            );
-          })}
+                            <stop
+                              offset={
+                                (radius - width / 2) / (radius + width / 2)
+                              }
+                              stopColor={colors[type]}
+                              stopOpacity=".42"
+                            />
+                            <stop
+                              offset={radius / (radius + width / 2)}
+                              stopColor={colors[type]}
+                            />
+                            <stop
+                              offset="1"
+                              stopColor={colors[type]}
+                              stopOpacity=".82"
+                            />
+                          </radialGradient>
+                        </defs>
+                        <path
+                          id={key + '-line'}
+                          d={
+                            reverse
+                              ? arc(radius, start + share, start)
+                              : arc(radius, start, start + share)
+                          }
+                          stroke={`url(#${key})`}
+                          strokeWidth={width - 1.5}
+                          fill="none"
+                        />
+                        <path
+                          d={ticks}
+                          stroke="var(--history-tick)"
+                          strokeOpacity=".38"
+                          strokeWidth=".85"
+                        />
+                        {width >= 20 && length > label.length * 10 + 10 && (
+                          <text
+                            fill="var(--color-text)"
+                            paintOrder="stroke"
+                            stroke="var(--color-card)"
+                            strokeWidth={2}
+                            strokeOpacity={0.75}
+                            strokeLinejoin="round"
+                            fontSize="12"
+                            fontWeight="700"
+                            dy="4"
+                          >
+                            <textPath
+                              href={'#' + key + '-line'}
+                              textAnchor={reverse ? 'end' : 'start'}
+                              startOffset={reverse ? length - 7 : 7}
+                            >
+                              {label}
+                            </textPath>
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            })}
+          </g>
           <image
             style={{ clipPath: 'circle(48%)' }}
             href={logo}

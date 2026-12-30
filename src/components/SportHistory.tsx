@@ -125,6 +125,7 @@ export const SportHistory = memo(function SportHistory({
       setExporting(false);
     }
   };
+  const maxTotal = Math.max(...years.map(({ total }) => total));
   const width = Math.min(32, 140 / years.length);
   const format = (value: number) =>
     metric === 'time'
@@ -157,9 +158,10 @@ export const SportHistory = memo(function SportHistory({
         {current ? (
           <>
             <div className="mt-5 flex flex-wrap gap-2">
-              {years.map(({ year }) => (
+              {years.map(({ year, total }) => (
                 <button
                   key={year}
+                  aria-label={`${year} · ${format(total)}`}
                   className="cursor-pointer border-b-2 border-transparent px-1 pb-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-text)] aria-pressed:border-[var(--color-accent)] aria-pressed:text-[var(--color-accent)]"
                   aria-pressed={current.year === year}
                   onClick={() => setSelected(year)}
@@ -260,6 +262,36 @@ export const SportHistory = memo(function SportHistory({
                   className="cursor-pointer hover:opacity-100"
                   opacity={active ? 1 : 0.76}
                 >
+                  <g transform={`translate(10 ${200 - radius})`}>
+                    <text
+                      y={width >= 22 ? 1 : 4}
+                      fontSize={width >= 22 ? 13 : 12}
+                      fontWeight={active ? 700 : 500}
+                      fill={
+                        active ? 'var(--color-accent)' : 'var(--color-text)'
+                      }
+                    >
+                      {format(total)}
+                    </text>
+                    {width >= 22 && (
+                      <g fill="var(--color-accent)">
+                        <rect
+                          y="6"
+                          width="130"
+                          height="4"
+                          rx="2"
+                          opacity=".1"
+                        />
+                        <rect
+                          y="6"
+                          width={(130 * total) / maxTotal}
+                          height="4"
+                          rx="2"
+                          opacity={active ? 1 : 0.55}
+                        />
+                      </g>
+                    )}
+                  </g>
                   <text
                     x="190"
                     y={200 - radius + 5}

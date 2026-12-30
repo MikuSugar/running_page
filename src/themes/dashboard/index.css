@@ -773,3 +773,40 @@ body {
     grid-column: 1/-1;
   }
 }
+
+.sport-history {
+  --history-ink: 56%;
+  --history-tick: #3a4860;
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex-wrap: wrap-reverse;
+  padding: 1.25rem;
+  gap: 1rem;
+}
+.history-rings {
+  order: -1;
+  width: min(48%, 26rem);
+}
+.dark .sport-history {
+  --history-ink: 100%;
+  --history-tick: #08112b;
+}
+.history-label {
+  fill: var(--color-text);
+  paint-order: stroke;
+  stroke: var(--color-card);
+  stroke-width: 2px;
+  stroke-opacity: 0.75;
+  stroke-linejoin: round;
+}
+.history-detail {
+  width: 46%;
+}
+@container (width < 650px) {
+  .history-rings,
+  .history-detail {
+    width: min(100%, 24rem);
+  }
+}

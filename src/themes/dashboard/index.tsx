@@ -1,3 +1,4 @@
+import { SportHistory } from '@/components/SportHistory';
 import './index.css';
 import {
   lazy,
@@ -178,6 +179,7 @@ function Dashboard() {
                   filter={filter}
                   onSelectActivity={selectActivity}
                 />
+                <SportHistory activities={activities} />
                 <ActivityLog
                   activities={filtered}
                   years={years}

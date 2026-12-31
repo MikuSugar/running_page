@@ -62,15 +62,26 @@ function summarizeYears(activities: Activity[], metric: Metric) {
     });
 }
 
+const sportPaths: Record<SportCategory, string> = {
+  Run: 'M16 3.5a1.5 1.5 0 1 1 -3 0 1.5 1.5 0 1 1 3 0 M5 10l3-4 5 1-4 7 6 2 1 6 M13 7l3 5h5 M9 14l-3 4H2',
+  Walk: 'M15 3.5a1.5 1.5 0 1 1 -3 0 1.5 1.5 0 1 1 3 0 M5 13l2-4 6-2-2 7 5 3 1 5 M13 7l3 5 4 1 M11 14l-2 5-4 3',
+  Ride: 'M9 17a4 4 0 1 1 -8 0 4 4 0 1 1 8 0 M23 17a4 4 0 1 1 -8 0 4 4 0 1 1 8 0 M17 3.5a1.5 1.5 0 1 1 -3 0 1.5 1.5 0 1 1 3 0 M12 18v-5L8 10l5-4 3 4h4',
+  Training: 'M7 6v12H4V6z M17 6v12h3V6z M1 10v4 M23 10v4 M7 12h10',
+  Hike: 'M1 20 9 5l5 9 3-5 6 11z M6 11l3 2 3-2 M14 14l-3 6',
+};
+
+const startAngle = 0;
+const sweep = (285 * Math.PI) / 180;
+
 function point(radius: number, fraction: number) {
-  const angle = fraction * Math.PI * 1.5;
+  const angle = startAngle + fraction * sweep;
   return [200 + radius * Math.sin(angle), 200 - radius * Math.cos(angle)].join(
     ' '
   );
 }
 
 function arc(radius: number, start: number, end: number) {
-  return `M${point(radius, start)} A${radius} ${radius} 0 ${Math.abs(end - start) > 2 / 3 ? 1 : 0} ${end > start ? 1 : 0} ${point(radius, end)}`;
+  return `M${point(radius, start)} A${radius} ${radius} 0 ${Math.abs(end - start) * sweep > Math.PI ? 1 : 0} ${end > start ? 1 : 0} ${point(radius, end)}`;
 }
 
 const percent = (share: number) =>
@@ -125,7 +136,6 @@ export const SportHistory = memo(function SportHistory({
       setExporting(false);
     }
   };
-  const maxTotal = Math.max(...years.map(({ total }) => total));
   const width = Math.min(32, 140 / years.length);
   const format = (value: number) =>
     metric === 'time'
@@ -158,10 +168,10 @@ export const SportHistory = memo(function SportHistory({
         {current ? (
           <>
             <div className="mt-5 flex flex-wrap gap-2">
-              {years.map(({ year, total }) => (
+              {years.map(({ year, total, segments }) => (
                 <button
                   key={year}
-                  aria-label={`${year} · ${format(total)}`}
+                  aria-label={`${year} · ${format(total)} · ${sports[segments[0].type][locale]}`}
                   className="cursor-pointer border-b-2 border-transparent px-1 pb-1 text-sm text-[var(--color-muted)] hover:text-[var(--color-text)] aria-pressed:border-[var(--color-accent)] aria-pressed:text-[var(--color-accent)]"
                   aria-pressed={current.year === year}
                   onClick={() => setSelected(year)}
@@ -255,6 +265,8 @@ export const SportHistory = memo(function SportHistory({
             {years.map(({ year, total, segments }, index) => {
               const radius = 190 - width * (index + 0.5);
               const active = current.year === year;
+              const leading = segments[0].type;
+              const iconSize = Math.min(width - 2, 20);
               return (
                 <g
                   key={year}
@@ -262,51 +274,46 @@ export const SportHistory = memo(function SportHistory({
                   className="cursor-pointer hover:opacity-100"
                   opacity={active ? 1 : 0.76}
                 >
-                  <g transform={`translate(10 ${200 - radius})`}>
+                  <g transform={`translate(134 ${200 - radius})`}>
+                    <title>
+                      {year} · {sports[leading][locale]}{' '}
+                      {percent(segments[0].share)} · {format(total)}
+                    </title>
+                    <g
+                      transform={`translate(-21 0) scale(${iconSize / 24}) translate(-12 -12)`}
+                    >
+                      <path
+                        d={sportPaths[leading]}
+                        fill="none"
+                        stroke={`color-mix(in srgb, ${colors[leading]} 78%, var(--color-text))`}
+                        strokeWidth={2.4}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </g>
                     <text
-                      y={width >= 22 ? 1 : 4}
-                      fontSize={width >= 22 ? 13 : 12}
-                      fontWeight={active ? 700 : 500}
+                      x="31"
+                      y="5"
+                      textAnchor="end"
+                      fontWeight="600"
+                      fontSize={Math.min(14, width - 1)}
                       fill={
                         active ? 'var(--color-accent)' : 'var(--color-text)'
                       }
                     >
-                      {format(total)}
+                      {year}
                     </text>
-                    {width >= 22 && (
-                      <g fill="var(--color-accent)">
-                        <rect
-                          y="6"
-                          width="130"
-                          height="4"
-                          rx="2"
-                          opacity=".1"
-                        />
-                        <rect
-                          y="6"
-                          width={(130 * total) / maxTotal}
-                          height="4"
-                          rx="2"
-                          opacity={active ? 1 : 0.55}
-                        />
-                      </g>
-                    )}
                   </g>
-                  <text
-                    x="190"
-                    y={200 - radius + 5}
-                    textAnchor="end"
-                    fontWeight="600"
-                    fontSize="14"
-                    fill={active ? 'var(--color-accent)' : 'var(--color-text)'}
-                  >
-                    {year}
-                  </text>
                   {segments.map(({ type, start, share, values }) => {
                     const key = id + year + type;
                     const label = sports[type][locale] + ' ' + percent(share);
-                    const length = radius * share * Math.PI * 1.5;
-                    const reverse = start >= 1 / 3;
+                    const length = radius * share * sweep;
+                    // Keep the label upright at the approximate midpoint of its text.
+                    const labelAngle =
+                      startAngle +
+                      start * sweep +
+                      (7 + label.length * 5) / radius;
+                    const reverse = Math.cos(labelAngle) < 0;
                     let pos = start;
                     const ticks = values
                       .slice(0, -1)

@@ -140,7 +140,7 @@ export const SportHistory = memo(function SportHistory({
       <div className="history-detail">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">
-            {zh ? '历年运动类型' : 'Sports by year'}
+            {zh ? '运动进化史' : 'Sports by year'}
           </h2>
           <div className="flex rounded-full bg-[var(--color-bg)] p-1 text-xs">
             {(Object.keys(metrics) as Metric[]).map((key) => (

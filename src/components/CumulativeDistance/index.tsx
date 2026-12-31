@@ -217,7 +217,7 @@ const CumulativeDistance = ({
   const sportName =
     type === 'all' ? (zh ? '运动' : 'activity') : sports[type][locale];
   const title = zh
-    ? `${year ? `${year} 年` : ''}累计${sportName}距离`
+    ? `${year ? `${year} 年` : ''}积步千里`
     : `Cumulative ${sportName.toLowerCase()} distance${year ? ` in ${year}` : ''}`;
   const distanceFormat = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 1,

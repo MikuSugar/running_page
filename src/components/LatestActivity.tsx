@@ -65,7 +65,7 @@ export function LatestActivity({
             >
               <path d="M2 12h5l3-9 4 18 3-9h5" />
             </svg>
-            {zh ? '最近活动' : 'Latest activity'}
+            {zh ? '最近足迹' : 'Latest activity'}
           </h2>
           <time dateTime={latest.start_date_local}>
             {latest.start_date_local.slice(0, 10).replaceAll('-', ' / ')}

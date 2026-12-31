@@ -27,7 +27,7 @@ export function Masthead({
         fetchPriority="high"
       />
       <h1>
-        {locale === 'zh' ? '运动日记' : 'In Motion'}
+        {locale === 'zh' ? '未来运动志' : 'In Motion'}
         <svg
           aria-hidden="true"
           viewBox="0 0 50 36"

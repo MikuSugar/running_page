@@ -1,3 +1,4 @@
+import mapPeek from '@assets/miku/map-peek.webp';
 import { ExportButton } from './ExportButton';
 import { exportCard } from '../utils/exportCard';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
@@ -192,7 +193,17 @@ export const ChinaMap = memo(function ChinaMap({
     >
       {/* Header */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="flex flex-1 items-center gap-2 text-lg font-semibold whitespace-nowrap">
+          {title}
+          <img
+            src={mapPeek}
+            width={360}
+            height={157}
+            alt=""
+            draggable={false}
+            className="w-24 min-w-12"
+          />
+        </h2>
         <div className="flex items-center gap-2 text-xs text-[var(--color-muted)]">
           {selectedProvince ? (
             <button

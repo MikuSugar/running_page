@@ -1,3 +1,4 @@
+import historyPeek from '@assets/miku/history-peek.webp';
 import { memo, useId, useMemo, useRef, useState } from 'react';
 import {
   sports,
@@ -149,8 +150,16 @@ export const SportHistory = memo(function SportHistory({
     <section ref={cardRef} className="sport-history diary-panel">
       <div className="history-detail">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">
+          <h2 className="flex flex-1 items-center gap-2 text-lg font-semibold whitespace-nowrap">
             {zh ? '年轮运动志' : 'Sports by year'}
+            <img
+              src={historyPeek}
+              width={360}
+              height={157}
+              alt=""
+              draggable={false}
+              className="w-24 min-w-12"
+            />
           </h2>
           <div className="flex rounded-full bg-[var(--color-bg)] p-1 text-xs">
             {(Object.keys(metrics) as Metric[]).map((key) => (

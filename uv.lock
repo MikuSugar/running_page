@@ -799,11 +799,11 @@ wheels = [
 
 [[package]]
 name = "polyline"
-version = "2.0.2"
+version = "2.0.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/1d/2f/e6a437b785d951867882b9fba52a70b81fe8af778bbb4d96b6fb69630f72/polyline-2.0.2.tar.gz", hash = "sha256:10541e759c5fd51f746ee304e9af94744089a4055b6257b293b3afd1df64e369", size = 6400, upload-time = "2024-02-12T16:56:19.247Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6e/5e/2bee886001291f0235fe070cc8a7c498260db2b6cd483e94951423311bca/polyline-2.0.5.tar.gz", hash = "sha256:92deedee05d52918e83cf7607011ba1cc52907932e7228ba6e28f4a0a8c6370d", size = 6675, upload-time = "2026-11-09T18:41:11.388Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d7/4f/fbf07370cbf98af0098de83a26625d29aaa0bf73ef7123b561459729f3e6/polyline-2.0.2-py3-none-any.whl", hash = "sha256:389655c893bdabf2863c6aaa49490cf83dcdcec86ae715f67044ee98be57bef5", size = 5970, upload-time = "2024-02-12T16:56:18.145Z" },
+    { url = "https://files.pythonhosted.org/packages/48/40/2440f2e5dc845fc6b980c8c1b956f8bb19ffa8454bd2fef86fae93b7ef90/polyline-2.0.5-py3-none-any.whl", hash = "sha256:dc3f4dbd83bbd7b2e6aec3d2980757f262c300fb739d68d43984da663d72bcc9", size = 6217, upload-time = "2026-11-09T18:41:09.852Z" },
 ]
 
 [[package]]
